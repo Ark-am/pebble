@@ -118,7 +118,7 @@ npm install     # settings page library (Clay), first time only
 pebble build
 ```
 
-The installable bundle is created at `build/epoch.pbw`.
+The installable bundle is created at `build/gnomon-2.pbw`.
 
 ## Test in the emulator
 
@@ -135,7 +135,7 @@ pebble emu-bt-connection --emulator emery --connected no
 
 ## Install
 
-Install `build/epoch.pbw` through the Pebble phone app, or directly from a
+Install `build/gnomon-2.pbw` through the Pebble phone app, or directly from a
 computer on the same network as the phone:
 
 ```sh

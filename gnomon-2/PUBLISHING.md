@@ -5,17 +5,26 @@
 Title: **Gnomon 2**  
 Type: **Watchface**  
 Author: **ark-am**  
-Version: **1.0.0**  
-UUID: `363239a9-545d-431d-8d1d-3c8104189ff0`
+Version: **1.2.0**
+
+UUID: `c48a1c35-5c23-4575-9873-06e3b1032345`
 
 | File | Purpose |
 | --- | --- |
-| `build/epoch.pbw` | Installable release bundle for Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro. |
-| `epoch-icon.png` | 1254 × 1254 RGBA store icon with transparency. |
-| `epoch-screenshot.png` | The single screenshot supplied: native 200 × 228 Emery capture, without a watch frame. |
+| `build/gnomon-2.pbw` | Installable release bundle for Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro. |
+| `gnomon-2-icon.png` | Store icon with transparency. |
+| `store/screenshots/` | Light and dark screenshots for each supported platform. |
 
 The PBW is generated output and is ignored by Git. Rebuild with `npm ci`
 followed by `pebble build` from this directory.
+
+## Release notes for 1.2.0
+
+On colour Pebbles, the weather icon now shows conditions in colour, and the
+temperature changes from blue on cold days to red on hot ones. The colours
+work in both Celsius and Fahrenheit. Open **Weather colours** in the watchface
+settings to keep the temperature in the dial’s text colour or switch back to
+the classic icons.
 
 ## Store description
 
@@ -38,12 +47,8 @@ internet access; no weather account or API key is needed.
 - Both companion JavaScript source files passed `node --check`.
 - The bundle contains all seven watch binaries and the bundled JavaScript;
   its ZIP integrity check passed.
-- The screenshot uses emulator sample data: 24°C, clear daytime weather,
-  8,432 steps, and 80% battery. It shows the default light/classic appearance.
-- Upload the PBW and artwork through your developer dashboard. The screenshot
-  supplied covers Emery; other platform collections may require their own
-  assets. No additional screenshots are supplied.
-- This release has been prepared locally; it has not been uploaded or published.
+- Open the existing Gnomon 2 listing in the developer dashboard, add a release,
+  upload `build/gnomon-2.pbw`, and paste the release notes above.
 
 Screenshot framing and asset collections follow the
 [Pebble submission guide](https://developer.rebble.io/guides/appstore-publishing/preparing-a-submission/)
