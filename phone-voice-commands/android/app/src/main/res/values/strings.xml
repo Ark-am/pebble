@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name">Phone Voice Commands</string>
     <string name="status_ready">Ready. Open Phone Voice Commands on your Pebble and speak a command.</string>
+    <string name="status_setup">Ready. Some commands need setting up below first:\n%1$s</string>
+    <string name="status_needs_link">• Timers, alarms, apps and directions: link your Pebble</string>
+    <string name="status_needs_contacts">• Calling or texting by name: allow Contacts</string>
+    <string name="status_needs_phone">• Calls: allow Phone</string>
+    <string name="status_needs_sms">• Texts: allow SMS</string>
     <string name="permissions_title">Calls and texts</string>
     <string name="permissions_help">Allow Contacts to call or text people by name, Phone to place calls, and SMS to send texts straight from the watch. Each one is optional.</string>
     <string name="permission_contacts">Contacts</string>

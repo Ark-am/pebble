@@ -74,6 +74,10 @@ This is a sideload build signed with the build machine's debug key.
    linked. Without the link, timers, alarms, directions and opening apps reply
    **Link your Pebble in the phone app**; the other commands still work.
 
+Until each step is done, the top of the companion's screen lists the commands
+still waiting on it, such as **Texts: allow SMS**; once all are done it says
+it is ready.
+
 ## Use
 
 Open **Phone Voice Commands** on the watch. A **Get ready** screen explains

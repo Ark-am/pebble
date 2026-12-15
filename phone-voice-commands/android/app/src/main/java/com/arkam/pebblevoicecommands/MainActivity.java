@@ -41,6 +41,7 @@ public final class MainActivity extends Activity {
             R.string.permission_sms,
     };
 
+    private TextView statusView;
     private TextView lastCommandView;
     private Button linkButton;
     private final Button[] permissionButtons = new Button[PERMISSIONS.length];
@@ -65,10 +66,8 @@ public final class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         layout.addView(title, matchWidth());
 
-        TextView statusView = new TextView(this);
-        statusView.setText(R.string.status_ready);
+        statusView = new TextView(this);
         statusView.setTextSize(18);
-        statusView.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams statusParams = matchWidth();
         statusParams.setMargins(0, padding, 0, padding);
         layout.addView(statusView, statusParams);
@@ -130,6 +129,37 @@ public final class MainActivity extends Activity {
         refreshPermissionState();
     }
 
+    /**
+     * Says what is ready, and lists the commands that will not work until
+     * their permission is allowed or the watch is linked.
+     */
+    private void refreshStatus() {
+        StringBuilder needs = new StringBuilder();
+        if (Companion.linkNeeded() && !Companion.linked(this)) {
+            add(needs, getString(R.string.status_needs_link));
+        }
+        if (!granted(Manifest.permission.READ_CONTACTS)) {
+            add(needs, getString(R.string.status_needs_contacts));
+        }
+        if (!granted(Manifest.permission.CALL_PHONE)) {
+            add(needs, getString(R.string.status_needs_phone));
+        }
+        if (!granted(Manifest.permission.SEND_SMS)) {
+            add(needs, getString(R.string.status_needs_sms));
+        }
+        if (needs.length() == 0) {
+            statusView.setText(R.string.status_ready);
+            statusView.setGravity(Gravity.CENTER);
+        } else {
+            statusView.setText(getString(R.string.status_setup, needs));
+            statusView.setGravity(Gravity.START);
+        }
+    }
+
+    private static void add(StringBuilder lines, String line) {
+        lines.append(lines.length() == 0 ? "" : "\n").append(line);
+    }
+
     @Override
     protected void onPause() {
         CommandLog.preferences(this).unregisterOnSharedPreferenceChangeListener(logListener);
@@ -178,6 +208,7 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshPermissionState() {
+        refreshStatus();
         for (int i = 0; i < PERMISSIONS.length; i++) {
             String label = getString(PERMISSION_LABELS[i]);
             boolean allowed = granted(PERMISSIONS[i]);
@@ -213,6 +244,7 @@ public final class MainActivity extends Activity {
         if (linkButton == null) {
             return;
         }
+        refreshStatus();
         boolean linked = Companion.linked(this);
         linkButton.setEnabled(!linked);
         linkButton.setText(linked ? R.string.link_done : R.string.link_button);
