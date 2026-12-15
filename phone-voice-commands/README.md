@@ -86,7 +86,10 @@ on the **Get ready** screen skips the pause.
 Press **Select** to speak again, **Up** or **Down** for quick commands, or
 **Back** to leave.
 
-The phone's reply appears in the bar at the bottom of the screen. One short
+The phone's reply appears in the bar at the bottom of the screen. While it
+says **Sending...**, the buttons other than **Back** wait for the reply, or
+for **No response from phone** after 10 seconds, so a late reply cannot cover
+the next command. One short
 vibration means the command worked; two mean it did not.
 
 The companion's screen on the phone shows the last command it received and
@@ -190,7 +193,7 @@ accepted form.
 | 3 | `REPLY` | phone → watch | Optional text to show, up to 127 bytes |
 | 4–8 | `THEME`, `AUTO_LISTEN`, `CONFIRM`, `AFTER_SUCCESS`, `VIBRATE` | settings page → watch | Settings, sent by Clay in PebbleKit JS |
 | 9 | `SUGGESTION` | phone → watch | With `RESULT` 2, a corrected phrase to offer as "Did you mean…?"; up to 255 bytes |
-| 10–15 | `QUICK_1` … `QUICK_6` | settings page → watch | Quick command phrases, up to 63 bytes each |
+| 10–15 | `QUICK_1` … `QUICK_6` | settings page → watch | Quick command phrases: up to 63 characters on the Settings page, sent as at most 191 bytes of UTF-8 each |
 | 16 | `CHOICES` | phone → watch | With `RESULT` 2, contact names for the **Which one?** list, one per line; up to six names, 255 bytes in all |
 | 17 | `CHOICE` | watch → phone | The row picked from that list, counting from `0`; the phone finishes the call or text it was asked for |
 

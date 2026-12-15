@@ -32,7 +32,9 @@ enum {
 // Phrases saved on the Settings page that run without speaking. They are sent
 // to the phone exactly as if dictated; an empty slot is hidden.
 #define QUICK_COUNT 6
-#define QUICK_SIZE 64
+// The Settings page allows 63 characters, which can take up to three bytes
+// each in UTF-8 (an emoji counts as two characters of four bytes in all).
+#define QUICK_SIZE 192
 static char s_quick[QUICK_COUNT][QUICK_SIZE] = {
   "Flashlight on",
   "Flashlight off",
@@ -291,6 +293,11 @@ static void start_dictation(void) {
 }
 
 static void select_click(ClickRecognizerRef recognizer, void *context) {
+  // While a command is on its way, its reply would land on top of the next
+  // one, so wait for it (or for the timeout).
+  if (s_waiting) {
+    return;
+  }
   if (s_has_suggestion) {
     // Accept "Did you mean...?": send the phrase as if it had been spoken.
     s_has_suggestion = false;
@@ -512,10 +519,16 @@ static void show_quick_commands(void) {
 }
 
 static void up_click(ClickRecognizerRef recognizer, void *context) {
+  if (s_waiting) {
+    return;
+  }
   show_quick_commands();
 }
 
 static void down_click(ClickRecognizerRef recognizer, void *context) {
+  if (s_waiting) {
+    return;
+  }
   // While "Did you mean...?" is showing, Down turns it down and listens again.
   if (s_has_suggestion) {
     start_dictation();
@@ -528,6 +541,20 @@ static void click_config_provider(void *context) {
   window_single_click_subscribe(BUTTON_ID_SELECT, select_click);
   window_single_click_subscribe(BUTTON_ID_UP, up_click);
   window_single_click_subscribe(BUTTON_ID_DOWN, down_click);
+}
+
+// Copies text, cutting it short between characters rather than inside one.
+static void copy_utf8(char *destination, const char *source, size_t size) {
+  size_t length = strlen(source);
+  if (length >= size) {
+    length = size - 1;
+    // Continuation bytes are 10xxxxxx; back up to the start of a character.
+    while (length > 0 && (source[length] & 0xC0) == 0x80) {
+      length--;
+    }
+  }
+  memcpy(destination, source, length);
+  destination[length] = '\0';
 }
 
 static int32_t tuple_int(const Tuple *tuple) {
@@ -616,7 +643,7 @@ static bool apply_settings(DictionaryIterator *iterator) {
     tuple = dict_find(iterator, quick_keys[i]);
     if (tuple && tuple->type == TUPLE_CSTRING) {
       found = true;
-      snprintf(s_quick[i], QUICK_SIZE, "%s", tuple->value->cstring);
+      copy_utf8(s_quick[i], tuple->value->cstring, QUICK_SIZE);
       persist_write_string(QUICK_STORAGE_KEY_FIRST + i, s_quick[i]);
     }
   }
@@ -825,9 +852,12 @@ static void init(void) {
   app_message_register_inbox_dropped(inbox_dropped);
   app_message_register_outbox_failed(outbox_failed);
   // A reply can carry the reply text and a full-length suggestion or list of
-  // names, and the Settings page sends every setting, quick commands
-  // included, at once.
-  app_message_open(REPLY_SIZE + TRANSCRIPT_SIZE + 128, TRANSCRIPT_SIZE + 64);
+  // names. The Settings page sends every setting at once: five numbers or
+  // short strings and six full quick commands, each with a 7-byte header.
+  const uint32_t reply_size = REPLY_SIZE + TRANSCRIPT_SIZE + 128;
+  const uint32_t settings_size = 1 + 5 * (7 + 4) + QUICK_COUNT * (7 + QUICK_SIZE);
+  app_message_open(settings_size > reply_size ? settings_size : reply_size,
+                   TRANSCRIPT_SIZE + 64);
 
   // Opening the app is the request to speak, so start listening right away
   // unless the Settings page says to wait for Select.
