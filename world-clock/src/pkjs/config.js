@@ -6,7 +6,7 @@
 var ZONES = require('./zones');
 
 var ZONE_OPTIONS = ZONES.map(function (entry) {
-  return { label: entry.city + ' (' + entry.zone + ')', value: entry.zone };
+  return { label: entry.label || entry.city + ' (' + entry.zone + ')', value: entry.zone };
 });
 
 // Font styles; values match the styles in src/c/font_styles.h.

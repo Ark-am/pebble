@@ -1,9 +1,11 @@
 // Time zones offered in the settings. Each has its IANA name (used as the
 // setting's value), a city to show when no name is given, its standard offset
 // from UTC in minutes, and the daylight-saving rule it follows, if any (see
-// dst.js).
+// dst.js). An entry may give a label to use in the settings list in place of
+// "City (Zone)".
 
 module.exports = [
+  { zone: 'UTC', city: 'UTC', standard: 0, label: 'UTC / GMT' },
   { zone: 'Pacific/Honolulu', city: 'Honolulu', standard: -600 },
   { zone: 'America/Anchorage', city: 'Anchorage', standard: -540, dst: 'US' },
   { zone: 'America/Los_Angeles', city: 'Los Angeles', standard: -480, dst: 'US' },

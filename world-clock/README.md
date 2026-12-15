@@ -32,9 +32,9 @@ dial fills the rest of the screen.
   only)
 - **Accent colour:** for the city names, the day and the divider (colour
   watches only)
-- **City 1 and City 2:** a time zone from a list of 49 major cities, and an
-  optional name to show instead of the city's (up to 15 characters). The
-  defaults are London and Tokyo.
+- **City 1 and City 2:** UTC / GMT or a time zone from a list of 49 major
+  cities, and an optional name to show instead of the city's (up to 15
+  characters). The defaults are London and Tokyo.
 
 ## How the times are worked out
 
