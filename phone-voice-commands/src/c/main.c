@@ -123,16 +123,17 @@ static void set_status(const char *text) {
 
   Layer *root = window_get_root_layer(s_window);
   const GRect bounds = layer_get_bounds(root);
-  // Round screens narrow towards the bottom, so measure against a narrower box.
-  const int16_t width = bounds.size.w - PBL_IF_ROUND_ELSE(bounds.size.w / 4, 8);
+  // Round screens narrow towards the bottom, so measure against a narrower box
+  // and give a reply of two or more lines extra room for its last line, which
+  // sits where the screen is narrowest.
+  const int16_t width = bounds.size.w - PBL_IF_ROUND_ELSE(bounds.size.w / 3, 8);
   const int16_t max_height = bounds.size.h - s_text_top - 24;
   const GSize size = graphics_text_layout_get_content_size(
     text, fonts_get_system_font(FONT_KEY_GOTHIC_18),
     GRect(0, 0, width, max_height),
     GTextOverflowModeWordWrap, GTextAlignmentCenter);
-  // Round screens are narrow at the very bottom, so a reply longer than two
-  // lines needs a little more room there for its last line.
-  const int16_t needed = size.h + STATUS_PADDING + (size.h > 40 ? PBL_IF_ROUND_ELSE(12, 0) : 0);
+  const int16_t needed = size.h + STATUS_PADDING
+    + (size.h > 24 ? PBL_IF_ROUND_ELSE(bounds.size.h / 12, 0) : 0);
   const int16_t height = needed > max_height
     ? max_height
     : (needed < STATUS_HEIGHT ? STATUS_HEIGHT : needed);

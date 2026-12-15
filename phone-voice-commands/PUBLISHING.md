@@ -19,8 +19,8 @@
 | `phone-voice-commands-icon.png` | 1254 × 1254 RGBA store icon with transparency. |
 | `phone-voice-commands-icon.svg` | Source of the icon. |
 | `store/icon-large-144.png`, `store/icon-small-80.png` | The icon at the dashboard's recommended large (144 × 144) and small (80 × 80) sizes, cropped to the artwork so it stays legible. |
-| `phone-voice-commands-screenshot.png`, `store/screenshots/pebble-time.png` | 144 × 168 Pebble Time (Basalt) screenshot. |
-| `store/screenshots/pebble-time-round.png` | 180 × 180 Pebble Time Round (Chalk) screenshot. |
+| `store/screenshots/` | Four screenshots for each watch, named by watch model (for example `pebble-time_3_which_one.png`), native size without a watch frame: `1_timer`, `2_quick_commands`, `3_which_one` and `4_did_you_mean`. Pebble Time, Time Round, 2, 2 Duo and Round 2; none yet for the Pebble Time 2 (Emery). |
+| `phone-voice-commands-screenshot.png` | The Pebble Time timer screenshot, for the README. |
 
 `build/` and `dist/` are generated and ignored by Git. To rebuild them, from
 this directory:
@@ -66,13 +66,17 @@ Before each new APK, increase `versionCode` and `versionName` in
 
    ```sh
    mkdir -p build/screenshots
-   cp store/screenshots/pebble-time.png build/screenshots/basalt.png
-   cp store/screenshots/pebble-time-round.png build/screenshots/chalk.png
+   for pair in pebble-time:basalt pebble-time-round:chalk pebble-2:diorite \
+               pebble-2-duo:flint pebble-round-2:gabbro; do
+     for shot in store/screenshots/${pair%%:*}_[1-4]_*.png; do
+       cp "$shot" "build/screenshots/${pair##*:}_${shot##*/${pair%%:*}_}"
+     done
+   done
    pebble publish --non-interactive --no-gif-all-platforms \
      --description "$(cat STORE_DESCRIPTION.txt)" \
      --icon-large store/icon-large-144.png \
      --icon-small store/icon-small-80.png \
-     --screenshots build/screenshots/basalt.png build/screenshots/chalk.png \
+     --screenshots build/screenshots/*.png \
      --release-notes "Quick commands: run up to six saved commands with Up or Down, set in Settings. Did you mean…?: the watch offers a corrected command when one is not understood."
    ```
 
@@ -91,11 +95,15 @@ Before each new APK, increase `versionCode` and `versionName` in
   tests, no lint errors, and four warnings about newer dependency and SDK
   versions.
 - `apksigner verify` passed (APK Signature Scheme v2).
-- The screenshots are emulator captures of the watch app: the transcription
-  came from `pebble transcribe`, and the reply, "Timer: 5 min", is the text
-  the companion sends for that command, delivered with
-  `pebble send-app-message`. The Emery emulator did not start on the build
-  machine, so there is no Emery screenshot.
+- The screenshots are emulator captures of the watch app with the default
+  settings and dark theme. The timer shot runs the "Set a timer for 5
+  minutes" quick command, which shows the same quoted text as dictating it
+  (the emulator's `pebble transcribe` hands out queued transcriptions out of
+  order). The phone's replies are the texts the companion sends ("Timer: 5
+  min", a **Which one?** list for "Call Sam", and "Pause the music" for the
+  misheard "Paws the music"), delivered with `pebble send-app-message`. The
+  Emery emulator fails every install on the build machine, so there is no
+  Pebble Time 2 screenshot yet.
 - Not yet tested on a physical watch and phone, or uploaded to the store.
 
 ## Icon provenance
