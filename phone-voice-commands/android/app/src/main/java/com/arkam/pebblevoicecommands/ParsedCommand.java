@@ -11,6 +11,10 @@ final class ParsedCommand {
         TIMER,
         /** {@link #value}: minutes after midnight, or -1 when no time was given. */
         ALARM,
+        /** Cancelling, stopping or snoozing an alarm, which is not supported. */
+        CHANGE_ALARM,
+        /** Cancelling or stopping a timer, which is not supported. */
+        CHANGE_TIMER,
         VOLUME_UP,
         VOLUME_DOWN,
         /** {@link #value}: percent, 0 to 100. */

@@ -32,9 +32,19 @@ public class CommandParserTest {
 
     @Test public void ignoresEmptyAndUnknownCommands() {
         for (String phrase : new String[] { null, "", "   ", "...", "what's the weather",
-                "tell me a joke", "cancel my alarm", "stop the timer" }) {
+                "tell me a joke" }) {
             assertNull(String.valueOf(phrase), parse(phrase));
         }
+    }
+
+    @Test public void recognisesUnsupportedAlarmAndTimerChanges() {
+        assertAction(Action.CHANGE_ALARM, "cancel my alarm", "delete the 7 am alarm",
+                "turn off the alarm", "snooze the alarm", "dismiss alarm");
+        assertAction(Action.CHANGE_TIMER, "stop the timer", "cancel the timer",
+                "please clear my countdown");
+        // Still media and alarm commands.
+        assertAction(Action.MEDIA_PAUSE, "stop the music");
+        assertAction(Action.ALARM, "set an alarm for 7 am");
     }
 
     @Test public void stripsPolitenessAndPunctuation() {

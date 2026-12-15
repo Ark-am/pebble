@@ -28,7 +28,8 @@ final class CommandParser {
 
     private static final Pattern ALARM = Pattern.compile("\\balarm\\b|\\bwake me\\b");
     private static final Pattern TIMER = Pattern.compile("\\btimer\\b|\\bcountdown\\b|\\bcount down\\b");
-    // Cancelling and changing existing alarms or timers is not supported.
+    // Cancelling and changing existing alarms or timers is not supported, but
+    // is recognised so the reply can say so.
     private static final Pattern CANCEL = Pattern.compile(
             "^(?:cancel|delete|remove|clear|turn off|stop|dismiss|snooze)\\b");
     private static final Pattern BARE_NUMBER = Pattern.compile("\\b(\\d{1,3})\\b");
@@ -146,10 +147,14 @@ final class CommandParser {
             return flashlight(text);
         }
         if (ALARM.matcher(text).find()) {
-            return CANCEL.matcher(text).find() ? null : alarm(text, nowMinutes);
+            return CANCEL.matcher(text).find()
+                    ? new ParsedCommand(Action.CHANGE_ALARM)
+                    : alarm(text, nowMinutes);
         }
         if (TIMER.matcher(text).find()) {
-            return CANCEL.matcher(text).find() ? null : timer(text);
+            return CANCEL.matcher(text).find()
+                    ? new ParsedCommand(Action.CHANGE_TIMER)
+                    : timer(text);
         }
 
         ParsedCommand volume = volume(text);

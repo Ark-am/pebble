@@ -161,8 +161,10 @@ spoken or dictated as digits.
 | "Navigate to the airport", "take me home", "walk to the park" | Starts directions in Google Maps, or searches in another maps app |
 | "Help" | Lists a few examples on the watch |
 
-Cancelling or changing an existing alarm or timer is not supported. Opening an
-app while the phone is locked opens it behind the lock screen.
+Cancelling or changing an existing alarm or timer is not supported; asking to
+("cancel my alarm", "stop the timer") replies that it can't, and to use the
+phone's Clock app. Opening an app while the phone is locked opens it behind the
+lock screen.
 
 Contact names must match whole words, so "Al" does not call Alice. When two
 contacts match, such as two people called Sam, the watch asks **Which one?**

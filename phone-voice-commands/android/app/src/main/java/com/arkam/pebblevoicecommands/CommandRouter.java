@@ -81,6 +81,10 @@ final class CommandRouter {
                 return setTimer(command.value);
             case ALARM:
                 return setAlarm(command.value);
+            case CHANGE_ALARM:
+                return CommandResult.failed("Can't change alarms yet. Use the phone's Clock app");
+            case CHANGE_TIMER:
+                return CommandResult.failed("Can't stop timers yet. Use the phone's Clock app");
             case VOLUME_UP:
                 return adjustVolume(AudioManager.ADJUST_RAISE);
             case VOLUME_DOWN:
