@@ -12,15 +12,18 @@ final class CommandResult {
     final String reply;
     /** A corrected phrase for the watch to offer as "Did you mean...?", or null. */
     final String suggestion;
+    /** Contact names, one per line, for the watch to list as "Which one?", or null. */
+    final String choices;
 
-    private CommandResult(int code, String reply, String suggestion) {
+    private CommandResult(int code, String reply, String suggestion, String choices) {
         this.code = code;
         this.reply = reply;
         this.suggestion = suggestion;
+        this.choices = choices;
     }
 
     private CommandResult(int code, String reply) {
-        this(code, reply, null);
+        this(code, reply, null, null);
     }
 
     static CommandResult ok(String reply) {
@@ -36,7 +39,15 @@ final class CommandResult {
     }
 
     static CommandResult suggest(String suggestion) {
-        return new CommandResult(NOT_UNDERSTOOD, "Did you mean \u201c" + suggestion + "\u201d?", suggestion);
+        return new CommandResult(NOT_UNDERSTOOD, "Did you mean \u201c" + suggestion + "\u201d?", suggestion, null);
+    }
+
+    /**
+     * Asks which of several contacts was meant. The reply names them too, for a
+     * watch app too old to show the list.
+     */
+    static CommandResult choose(String reply, java.util.List<String> names) {
+        return new CommandResult(NOT_UNDERSTOOD, reply, null, String.join("\n", names));
     }
 
     static CommandResult permissionRequired(String reply) {

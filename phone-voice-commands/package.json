@@ -40,7 +40,9 @@
       "QUICK_3": 12,
       "QUICK_4": 13,
       "QUICK_5": 14,
-      "QUICK_6": 15
+      "QUICK_6": 15,
+      "CHOICES": 16,
+      "CHOICE": 17
     },
     "resources": {
       "media": [

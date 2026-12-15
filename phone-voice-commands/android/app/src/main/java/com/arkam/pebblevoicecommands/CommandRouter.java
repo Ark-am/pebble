@@ -28,8 +28,22 @@ final class CommandRouter {
     private static final int MAX_TIMER_SECONDS = 24 * 60 * 60;
     private static final String GOOGLE_MAPS = "com.google.android.apps.maps";
 
+    // How long a "Which one?" list stays open for a pick.
+    private static final long CHOICE_TIMEOUT_MS = 5 * 60 * 1000;
+
     private final Context context;
     private final Flashlight flashlight;
+
+    /** A call or text to finish once the user picks a contact. */
+    private interface ContactAction {
+        CommandResult run(Contact contact);
+    }
+
+    // The contacts last offered as "Which one?" and what to do with the pick.
+    // Only touched from the single command thread.
+    private List<Contact> choices;
+    private ContactAction choiceAction;
+    private long choicesOfferedAt;
 
     CommandRouter(Context context, Flashlight flashlight) {
         this.context = context;
@@ -38,6 +52,8 @@ final class CommandRouter {
 
     /** Runs on a background thread, so actions may block briefly. */
     CommandResult handle(String transcript) {
+        // A new command replaces any "Which one?" still waiting.
+        clearChoices();
         Calendar now = Calendar.getInstance();
         int nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         ParsedCommand command = CommandParser.parse(transcript, nowMinutes);
@@ -209,12 +225,10 @@ final class CommandRouter {
         if (!granted(Manifest.permission.READ_CONTACTS)) {
             return CommandResult.permissionRequired("Allow Contacts in the phone app");
         }
-        List<Contact> contacts = Contacts.load(context);
-        Found found = findContact(spokenName, contacts);
-        if (found.problem != null) {
-            return found.problem;
-        }
-        Contact contact = found.contact;
+        return withContact(spokenName, Contacts.load(context), contact -> callContactNumber(contact, kind));
+    }
+
+    private CommandResult callContactNumber(Contact contact, int kind) {
         Contact.Number number = contact.pick(kind, false);
         if (number == null) {
             return CommandResult.failed("No " + Contact.kindName(kind) + " number for " + contact.name);
@@ -264,26 +278,22 @@ final class CommandRouter {
             return CommandResult.notUnderstood("What should it say? Say \"text Sam on my way\"");
         }
 
-        String number;
-        String who;
         if (split.isNumber) {
-            number = split.recipient;
-            who = split.recipient;
-        } else {
-            Found found = findContact(split.recipient, contacts);
-            if (found.problem != null) {
-                return found.problem;
-            }
-            Contact contact = found.contact;
-            Contact.Number picked = contact.pick(Contact.KIND_ANY, true);
-            if (picked == null) {
-                return CommandResult.failed("No number for " + contact.name);
-            }
-            number = picked.value;
-            who = contact.name;
+            return text(split.recipient, split.recipient, split.body);
         }
+        return withContact(split.recipient, contacts, contact -> textContact(contact, split.body));
+    }
 
-        switch (TextMessages.send(context, number, split.body)) {
+    private CommandResult textContact(Contact contact, String body) {
+        Contact.Number picked = contact.pick(Contact.KIND_ANY, true);
+        if (picked == null) {
+            return CommandResult.failed("No number for " + contact.name);
+        }
+        return text(picked.value, contact.name, body);
+    }
+
+    private CommandResult text(String number, String who, String body) {
+        switch (TextMessages.send(context, number, body)) {
             case SENT:
                 return CommandResult.ok("Text sent to " + who);
             case PENDING:
@@ -293,32 +303,57 @@ final class CommandRouter {
         }
     }
 
-    /** A matched contact, or the reply explaining why there is none. */
-    private static final class Found {
-        final Contact contact;
-        final CommandResult problem;
-
-        Found(Contact contact, CommandResult problem) {
-            this.contact = contact;
-            this.problem = problem;
-        }
-    }
-
-    private static Found findContact(String spokenName, List<Contact> contacts) {
+    /**
+     * Runs the action on the contact the spoken name refers to. When several
+     * fit, the watch lists them and the action waits for {@link #choose}.
+     */
+    private CommandResult withContact(String spokenName, List<Contact> contacts, ContactAction action) {
         ContactMatcher.Match match = ContactMatcher.best(spokenName, contacts);
         if (match.index >= 0) {
-            return new Found(contacts.get(match.index), null);
+            return action.run(contacts.get(match.index));
         }
         if (match.ties.isEmpty()) {
-            return new Found(null, CommandResult.notUnderstood("No contact called " + spokenName));
+            return CommandResult.notUnderstood("No contact called " + spokenName);
         }
-        int shown = Math.min(3, match.ties.size());
-        StringBuilder names = new StringBuilder();
-        for (int i = 0; i < shown; i++) {
-            names.append(i == 0 ? "" : i == shown - 1 ? " or " : ", ")
-                    .append(contacts.get(match.ties.get(i)).name);
+
+        List<String> tiedNames = new ArrayList<>();
+        for (int index : match.ties) {
+            tiedNames.add(contacts.get(index).name);
         }
-        return new Found(null, CommandResult.notUnderstood("Which one? " + names));
+        List<String> listed = Choices.fit(tiedNames);
+        choices = new ArrayList<>();
+        for (int i = 0; i < listed.size(); i++) {
+            choices.add(contacts.get(match.ties.get(i)));
+        }
+        choiceAction = action;
+        choicesOfferedAt = System.currentTimeMillis();
+        return CommandResult.choose("Which one? " + Choices.describe(tiedNames), listed);
+    }
+
+    /** Finishes the call or text waiting on "Which one?" with the contact picked on the watch. */
+    CommandResult choose(int index) {
+        boolean current = choices != null
+                && System.currentTimeMillis() - choicesOfferedAt < CHOICE_TIMEOUT_MS;
+        if (!current || index < 0 || index >= choices.size()) {
+            clearChoices();
+            return CommandResult.notUnderstood("That list has expired. Please say it again");
+        }
+        Contact contact = choices.get(index);
+        ContactAction action = choiceAction;
+        clearChoices();
+        return action.run(contact);
+    }
+
+    /** The name of a contact on the "Which one?" list, for the phone's log. */
+    String choiceName(int index) {
+        return choices != null && index >= 0 && index < choices.size()
+                ? choices.get(index).name
+                : "choice " + (index + 1);
+    }
+
+    private void clearChoices() {
+        choices = null;
+        choiceAction = null;
     }
 
     private CommandResult navigate(String destination, boolean walking) {

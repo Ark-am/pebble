@@ -51,6 +51,8 @@ static bool s_vibrate = true;
 static Window *s_window;
 static Window *s_quick_window;
 static MenuLayer *s_quick_menu;
+static Window *s_choice_window;
+static MenuLayer *s_choice_menu;
 static Layer *s_icon_layer;
 static TextLayer *s_transcript_layer;
 static TextLayer *s_status_layer;
@@ -83,6 +85,14 @@ static char s_reply[REPLY_SIZE];
 static char s_suggestion[TRANSCRIPT_SIZE];
 static bool s_has_suggestion;
 static int16_t s_text_top;
+
+// When a name fits several contacts, the phone sends their names, one per
+// line, and the watch lists them; the row picked goes back as its number.
+#define CHOICE_MAX 6
+static char s_choice_text[TRANSCRIPT_SIZE];
+static const char *s_choices[CHOICE_MAX];
+static uint16_t s_choice_count;
+static bool s_choice_picked;
 
 static GColor background_color(void) {
   return s_theme == THEME_LIGHT ? GColorWhite : GColorBlack;
@@ -161,14 +171,17 @@ static void response_timeout(void *context) {
   set_status("No response from phone");
 }
 
-static void send_transcript(const char *transcript) {
+static DictionaryIterator *begin_message(void) {
   DictionaryIterator *iterator;
   if (app_message_outbox_begin(&iterator) != APP_MSG_OK) {
     set_status("Phone unavailable");
-    return;
+    return NULL;
   }
+  return iterator;
+}
 
-  dict_write_cstring(iterator, MESSAGE_KEY_TRANSCRIPT, transcript);
+// Sends the message begun with begin_message() and waits for the reply.
+static void send_message(void) {
   if (app_message_outbox_send() != APP_MSG_OK) {
     set_status("Send failed");
     return;
@@ -182,6 +195,22 @@ static void send_transcript(const char *transcript) {
     response_timeout,
     NULL
   );
+}
+
+static void send_transcript(const char *transcript) {
+  DictionaryIterator *iterator = begin_message();
+  if (iterator) {
+    dict_write_cstring(iterator, MESSAGE_KEY_TRANSCRIPT, transcript);
+    send_message();
+  }
+}
+
+static void send_choice(uint16_t index) {
+  DictionaryIterator *iterator = begin_message();
+  if (iterator) {
+    dict_write_int32(iterator, MESSAGE_KEY_CHOICE, index);
+    send_message();
+  }
 }
 
 static const char *dictation_error(DictationSessionStatus status) {
@@ -302,13 +331,8 @@ static int16_t quick_get_cell_height(MenuLayer *menu_layer,
   return PBL_IF_ROUND_ELSE(52, 48);
 }
 
-static void quick_draw_row(GContext *ctx,
-                           const Layer *cell_layer,
-                           MenuIndex *cell_index,
-                           void *context) {
-  const char *text = quick_count()
-    ? quick_at(cell_index->row)
-    : "Add quick commands in the Pebble app's settings";
+// Draws a list row's text, centred on one or two lines.
+static void draw_menu_text(GContext *ctx, const Layer *cell_layer, const char *text) {
   const GRect bounds = layer_get_bounds(cell_layer);
   const int16_t inset = PBL_IF_ROUND_ELSE(bounds.size.w / 8, 6);
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
@@ -321,6 +345,15 @@ static void quick_draw_row(GContext *ctx,
   box.origin.y = (bounds.size.h - size.h) / 2 - 3;
   box.size.h = size.h + 4;
   graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis, alignment, NULL);
+}
+
+static void quick_draw_row(GContext *ctx,
+                           const Layer *cell_layer,
+                           MenuIndex *cell_index,
+                           void *context) {
+  draw_menu_text(ctx, cell_layer, quick_count()
+    ? quick_at(cell_index->row)
+    : "Add quick commands in the Pebble app's settings");
 }
 
 static void quick_select(MenuLayer *menu_layer,
@@ -339,28 +372,124 @@ static void quick_select(MenuLayer *menu_layer,
   send_transcript(phrase);
 }
 
-static void quick_window_load(Window *window) {
+// A full-screen list in the app's theme.
+static MenuLayer *create_menu(Window *window, MenuLayerCallbacks callbacks) {
   Layer *root = window_get_root_layer(window);
   window_set_background_color(window, background_color());
 
-  s_quick_menu = menu_layer_create(layer_get_bounds(root));
-  menu_layer_set_callbacks(s_quick_menu, NULL, (MenuLayerCallbacks) {
+  MenuLayer *menu = menu_layer_create(layer_get_bounds(root));
+  menu_layer_set_callbacks(menu, NULL, callbacks);
+  menu_layer_set_normal_colors(menu, background_color(), text_color());
+  menu_layer_set_highlight_colors(menu,
+                                  PBL_IF_COLOR_ELSE(accent_color(), text_color()),
+                                  PBL_IF_COLOR_ELSE(GColorBlack, background_color()));
+  menu_layer_set_click_config_onto_window(menu, window);
+  layer_add_child(root, menu_layer_get_layer(menu));
+  return menu;
+}
+
+static void quick_window_load(Window *window) {
+  s_quick_menu = create_menu(window, (MenuLayerCallbacks) {
     .get_num_rows = quick_get_num_rows,
     .get_cell_height = quick_get_cell_height,
     .draw_row = quick_draw_row,
     .select_click = quick_select,
   });
-  menu_layer_set_normal_colors(s_quick_menu, background_color(), text_color());
-  menu_layer_set_highlight_colors(s_quick_menu,
-                                  PBL_IF_COLOR_ELSE(accent_color(), text_color()),
-                                  PBL_IF_COLOR_ELSE(GColorBlack, background_color()));
-  menu_layer_set_click_config_onto_window(s_quick_menu, window);
-  layer_add_child(root, menu_layer_get_layer(s_quick_menu));
 }
 
 static void quick_window_unload(Window *window) {
   menu_layer_destroy(s_quick_menu);
   s_quick_menu = NULL;
+}
+
+// The "Which one?" list of contacts.
+
+static uint16_t choice_get_num_rows(MenuLayer *menu_layer,
+                                    uint16_t section_index,
+                                    void *context) {
+  return s_choice_count;
+}
+
+static int16_t choice_get_header_height(MenuLayer *menu_layer,
+                                        uint16_t section_index,
+                                        void *context) {
+  return PBL_IF_ROUND_ELSE(36, 28);
+}
+
+static void choice_draw_header(GContext *ctx,
+                               const Layer *cell_layer,
+                               uint16_t section_index,
+                               void *context) {
+  const GRect bounds = layer_get_bounds(cell_layer);
+  graphics_context_set_text_color(ctx, PBL_IF_COLOR_ELSE(accent_color(), text_color()));
+  graphics_draw_text(ctx, "Which one?", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                     GRect(0, bounds.size.h - 26, bounds.size.w, 22),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+}
+
+static void choice_draw_row(GContext *ctx,
+                            const Layer *cell_layer,
+                            MenuIndex *cell_index,
+                            void *context) {
+  if (cell_index->row < s_choice_count) {
+    draw_menu_text(ctx, cell_layer, s_choices[cell_index->row]);
+  }
+}
+
+static void choice_select(MenuLayer *menu_layer,
+                          MenuIndex *cell_index,
+                          void *context) {
+  const uint16_t row = cell_index->row;
+  s_choice_picked = true;
+  window_stack_remove(s_choice_window, true);
+  if (row >= s_choice_count) {
+    return;
+  }
+  snprintf(s_transcript, sizeof(s_transcript), "%s", s_choices[row]);
+  text_layer_set_text(s_transcript_layer, s_transcript);
+  send_choice(row);
+}
+
+static void choice_window_load(Window *window) {
+  s_choice_menu = create_menu(window, (MenuLayerCallbacks) {
+    .get_num_rows = choice_get_num_rows,
+    .get_cell_height = quick_get_cell_height,
+    .get_header_height = choice_get_header_height,
+    .draw_header = choice_draw_header,
+    .draw_row = choice_draw_row,
+    .select_click = choice_select,
+  });
+}
+
+static void choice_window_unload(Window *window) {
+  menu_layer_destroy(s_choice_menu);
+  s_choice_menu = NULL;
+}
+
+// Splits the phone's names, one per line, and lists them.
+static void show_choices(const char *names) {
+  snprintf(s_choice_text, sizeof(s_choice_text), "%s", names);
+  s_choice_count = 0;
+  char *name = s_choice_text;
+  while (*name && s_choice_count < CHOICE_MAX) {
+    s_choices[s_choice_count++] = name;
+    char *end = strchr(name, '\n');
+    if (!end) {
+      break;
+    }
+    *end = '\0';
+    name = end + 1;
+  }
+  if (!s_choice_count) {
+    return;
+  }
+  s_choice_picked = false;
+  if (window_stack_contains_window(s_choice_window)) {
+    menu_layer_reload_data(s_choice_menu);
+    menu_layer_set_selected_index(s_choice_menu, MenuIndex(0, 0), MenuRowAlignNone, false);
+    return;
+  }
+  window_stack_push(s_choice_window, true);
 }
 
 static void show_quick_commands(void) {
@@ -519,6 +648,18 @@ static void inbox_received(DictionaryIterator *iterator, void *context) {
     return;
   }
 
+  const Tuple *choices_tuple = dict_find(iterator, MESSAGE_KEY_CHOICES);
+  if (choices_tuple && choices_tuple->type == TUPLE_CSTRING) {
+    snprintf(s_reply, sizeof(s_reply), "%s", reply_tuple && reply_tuple->type == TUPLE_CSTRING
+             ? reply_tuple->value->cstring : "Which one?");
+    set_status("Which one? Pick from the list");
+    if (s_vibrate) {
+      vibes_short_pulse();
+    }
+    show_choices(choices_tuple->value->cstring);
+    return;
+  }
+
   if (reply_tuple && reply_tuple->type == TUPLE_CSTRING) {
     snprintf(s_reply, sizeof(s_reply), "%s", reply_tuple->value->cstring);
   } else if (result == RESULT_OK) {
@@ -623,6 +764,15 @@ static void window_load(Window *window) {
   set_status("www.ark-am.com");
 }
 
+static void window_appear(Window *window) {
+  // Back from the "Which one?" list without a pick: show the phone's reply,
+  // which names them, so the full name can be spoken instead.
+  if (s_choice_count && !s_choice_picked) {
+    s_choice_picked = true;
+    set_status(s_reply);
+  }
+}
+
 static void window_unload(Window *window) {
   text_layer_destroy(s_status_layer);
   text_layer_destroy(s_transcript_layer);
@@ -646,6 +796,7 @@ static void init(void) {
   window_set_click_config_provider(s_window, click_config_provider);
   window_set_window_handlers(s_window, (WindowHandlers) {
     .load = window_load,
+    .appear = window_appear,
     .unload = window_unload,
   });
   window_stack_push(s_window, true);
@@ -656,11 +807,18 @@ static void init(void) {
     .unload = quick_window_unload,
   });
 
+  s_choice_window = window_create();
+  window_set_window_handlers(s_choice_window, (WindowHandlers) {
+    .load = choice_window_load,
+    .unload = choice_window_unload,
+  });
+
   app_message_register_inbox_received(inbox_received);
   app_message_register_inbox_dropped(inbox_dropped);
   app_message_register_outbox_failed(outbox_failed);
-  // A reply can carry the reply text and a full-length suggestion, and the
-  // Settings page sends every setting, quick commands included, at once.
+  // A reply can carry the reply text and a full-length suggestion or list of
+  // names, and the Settings page sends every setting, quick commands
+  // included, at once.
   app_message_open(REPLY_SIZE + TRANSCRIPT_SIZE + 128, TRANSCRIPT_SIZE + 64);
 
   // Opening the app is the request to speak, so start listening right away
@@ -677,6 +835,7 @@ static void deinit(void) {
   if (s_dictation) {
     dictation_session_destroy(s_dictation);
   }
+  window_destroy(s_choice_window);
   window_destroy(s_quick_window);
   window_destroy(s_window);
 }

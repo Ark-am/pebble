@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import io.rebble.pebblekit2.client.java.BaseJavaPebbleListenerService;
 import io.rebble.pebblekit2.client.java.DefaultJavaPebbleSender;
@@ -29,6 +30,9 @@ public final class VoiceCommandService extends BaseJavaPebbleListenerService {
     private static final int KEY_REPLY = 3;
     // Keys 4 to 8 carry the watch's own settings.
     private static final int KEY_SUGGESTION = 9;
+    // Keys 10 to 15 carry the watch's quick commands.
+    private static final int KEY_CHOICES = 16;
+    private static final int KEY_CHOICE = 17;
 
     // Commands run in order, off the main thread, one at a time.
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -68,6 +72,15 @@ public final class VoiceCommandService extends BaseJavaPebbleListenerService {
             return;
         }
 
+        PebbleDictionaryItem choice = data.get(KEY_CHOICE);
+        if (choice instanceof PebbleDictionaryItem.Int32) {
+            int index = ((PebbleDictionaryItem.Int32) choice).getValue();
+            responder.accept(ReceiveResult.Ack.INSTANCE);
+            // The pick list's row, from an earlier "Which one?".
+            run(watch, () -> "Picked " + router.choiceName(index), () -> router.choose(index));
+            return;
+        }
+
         PebbleDictionaryItem item = data.get(KEY_TRANSCRIPT);
         if (!(item instanceof PebbleDictionaryItem.Text)) {
             responder.accept(ReceiveResult.Nack.INSTANCE);
@@ -76,16 +89,22 @@ public final class VoiceCommandService extends BaseJavaPebbleListenerService {
 
         String transcript = ((PebbleDictionaryItem.Text) item).getValue();
         responder.accept(ReceiveResult.Ack.INSTANCE);
+        run(watch, () -> transcript, () -> router.handle(transcript));
+    }
+
+    /** Runs a command in turn, records it for the phone screen and replies to the watch. */
+    private void run(String watch, Supplier<String> describe, Supplier<CommandResult> command) {
         executor.execute(() -> {
+            String description = describe.get();
             CommandResult result;
             try {
-                result = router.handle(transcript);
+                result = command.get();
             }
             catch (RuntimeException error) {
-                Log.e(TAG, "Command failed: " + transcript, error);
+                Log.e(TAG, "Command failed: " + description, error);
                 result = CommandResult.failed("Something went wrong");
             }
-            CommandLog.record(this, transcript, result);
+            CommandLog.record(this, description, result);
             sendResult(watch, result);
         });
     }
@@ -97,6 +116,9 @@ public final class VoiceCommandService extends BaseJavaPebbleListenerService {
                 WatchText.fit(result.reply, WatchText.MAX_REPLY_BYTES)));
         if (result.suggestion != null) {
             response.put(KEY_SUGGESTION, new PebbleDictionaryItem.Text(result.suggestion));
+        }
+        if (result.choices != null) {
+            response.put(KEY_CHOICES, new PebbleDictionaryItem.Text(result.choices));
         }
 
         sender.sendDataToPebble(

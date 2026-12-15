@@ -166,7 +166,9 @@ app while the phone is locked opens it behind the lock screen.
 
 Contact names must match whole words, so "Al" does not call Alice. When two
 contacts match, such as two people called Sam, the watch asks **Which one?**
-and lists them; say the full name. A favourite contact wins such a tie.
+and lists them (up to six); pick one with **Select** and the call or text goes
+ahead. **Back** closes the list and shows the names, so you can say the full
+name instead. A favourite contact wins such a tie.
 
 Texts keep the words, capitals and punctuation as dictated, and the watch's
 confirmation screen shows them before anything is sent. They go out on the
@@ -187,6 +189,8 @@ accepted form.
 | 4–8 | `THEME`, `AUTO_LISTEN`, `CONFIRM`, `AFTER_SUCCESS`, `VIBRATE` | settings page → watch | Settings, sent by Clay in PebbleKit JS |
 | 9 | `SUGGESTION` | phone → watch | With `RESULT` 2, a corrected phrase to offer as "Did you mean…?"; up to 255 bytes |
 | 10–15 | `QUICK_1` … `QUICK_6` | settings page → watch | Quick command phrases, up to 63 bytes each |
+| 16 | `CHOICES` | phone → watch | With `RESULT` 2, contact names for the **Which one?** list, one per line; up to six names, 255 bytes in all |
+| 17 | `CHOICE` | watch → phone | The row picked from that list, counting from `0`; the phone finishes the call or text it was asked for |
 
 The watch app UUID and Android package name are matched:
 
