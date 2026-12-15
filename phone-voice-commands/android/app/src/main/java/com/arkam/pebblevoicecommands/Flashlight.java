@@ -8,14 +8,22 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 /** The phone's torch. Needs no permission, only a camera with a flash. */
 final class Flashlight extends CameraManager.TorchCallback {
     private static final String TAG = "PhoneVoiceCommands";
+    // Android reports the torch's state within moments of registering.
+    private static final long STATE_WAIT_MS = 500;
 
     private final CameraManager cameras;
     private final String cameraId;
     // Android reports the torch state on registration and on every change.
     private volatile boolean on;
+    // Opened by the first report, so a command straight after the service
+    // starts does not take the torch to be off when it is on.
+    private final CountDownLatch stateKnown = new CountDownLatch(1);
 
     Flashlight(Context context) {
         cameras = context.getSystemService(CameraManager.class);
@@ -29,7 +37,19 @@ final class Flashlight extends CameraManager.TorchCallback {
         return cameraId != null;
     }
 
+    /**
+     * Waits briefly for Android's first report, so never call it on the main
+     * thread, where the report arrives.
+     */
     boolean isOn() {
+        try {
+            if (!stateKnown.await(STATE_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "Torch state not reported yet");
+            }
+        }
+        catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+        }
         return on;
     }
 
@@ -48,6 +68,7 @@ final class Flashlight extends CameraManager.TorchCallback {
     public void onTorchModeChanged(String id, boolean enabled) {
         if (id.equals(cameraId)) {
             on = enabled;
+            stateKnown.countDown();
         }
     }
 
@@ -55,6 +76,7 @@ final class Flashlight extends CameraManager.TorchCallback {
     public void onTorchModeUnavailable(String id) {
         if (id.equals(cameraId)) {
             on = false;
+            stateKnown.countDown();
         }
     }
 

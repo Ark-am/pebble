@@ -128,12 +128,20 @@ static void set_status(const char *text) {
     text, fonts_get_system_font(FONT_KEY_GOTHIC_18),
     GRect(0, 0, width, max_height),
     GTextOverflowModeWordWrap, GTextAlignmentCenter);
-  const int16_t height = size.h + STATUS_PADDING > max_height
+  // Round screens are narrow at the very bottom, so a reply longer than two
+  // lines needs a little more room there for its last line.
+  const int16_t needed = size.h + STATUS_PADDING + (size.h > 40 ? PBL_IF_ROUND_ELSE(12, 0) : 0);
+  const int16_t height = needed > max_height
     ? max_height
-    : (size.h + STATUS_PADDING < STATUS_HEIGHT ? STATUS_HEIGHT : size.h + STATUS_PADDING);
+    : (needed < STATUS_HEIGHT ? STATUS_HEIGHT : needed);
 
   layer_set_frame(text_layer_get_layer(s_status_layer),
                   GRect(0, bounds.size.h - height, bounds.size.w, height));
+#if defined(PBL_ROUND)
+  // The text flow keeps the size the bar had when it was turned on, which
+  // cut longer replies to two lines, so turn it on again at the new size.
+  text_layer_enable_screen_text_flow_and_paging(s_status_layer, 4);
+#endif
   GRect transcript = layer_get_frame(text_layer_get_layer(s_transcript_layer));
   transcript.size.h = bounds.size.h - height - s_text_top;
   layer_set_frame(text_layer_get_layer(s_transcript_layer), transcript);
@@ -665,7 +673,7 @@ static void inbox_received(DictionaryIterator *iterator, void *context) {
   } else if (result == RESULT_OK) {
     snprintf(s_reply, sizeof(s_reply), "Done");
   } else if (result == RESULT_NOT_UNDERSTOOD) {
-    snprintf(s_reply, sizeof(s_reply), "Sorry, I didn't understand");
+    snprintf(s_reply, sizeof(s_reply), "Sorry, I didn't get that. Say \"help\" for examples");
   } else if (result == RESULT_PERMISSION_REQUIRED) {
     snprintf(s_reply, sizeof(s_reply), "Grant access on phone");
   } else {

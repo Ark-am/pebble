@@ -28,6 +28,8 @@ final class CommandRouter {
     private static final int MAX_TIMER_SECONDS = 24 * 60 * 60;
     private static final String GOOGLE_MAPS = "com.google.android.apps.maps";
 
+    // Points to "help", which lists examples on the watch.
+    private static final String NOT_UNDERSTOOD_REPLY = "Sorry, I didn't get that. Say \"help\" for examples";
     // How long a "Which one?" list stays open for a pick.
     private static final long CHOICE_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -64,7 +66,7 @@ final class CommandRouter {
                     && WatchText.fit(suggestion, WatchText.MAX_TRANSCRIPT_BYTES).equals(suggestion.trim())) {
                 return CommandResult.suggest(suggestion);
             }
-            return CommandResult.notUnderstood("Sorry, I can't do that yet");
+            return CommandResult.notUnderstood(NOT_UNDERSTOOD_REPLY);
         }
         Log.i(TAG, "Running " + command);
 
@@ -114,7 +116,7 @@ final class CommandRouter {
             case NAVIGATE:
                 return navigate(command.text, command.value == 1);
             default:
-                return CommandResult.notUnderstood("Sorry, I can't do that yet");
+                return CommandResult.notUnderstood(NOT_UNDERSTOOD_REPLY);
         }
     }
 
