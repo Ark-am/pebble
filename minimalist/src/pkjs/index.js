@@ -44,9 +44,10 @@ function weatherShown() {
 }
 
 function sendWeather(position) {
+  // Two decimals (about 1 km) is as fine as the forecast grid, so the exact position never leaves the phone.
   var url = 'https://api.open-meteo.com/v1/forecast' +
-    '?latitude=' + position.coords.latitude.toFixed(3) +
-    '&longitude=' + position.coords.longitude.toFixed(3) +
+    '?latitude=' + position.coords.latitude.toFixed(2) +
+    '&longitude=' + position.coords.longitude.toFixed(2) +
     '&current=temperature_2m,weather_code,is_day' +
     (savedSettings().TEMPERATURE_UNIT === 'F' ? '&temperature_unit=fahrenheit' : '');
 

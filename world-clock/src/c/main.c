@@ -723,7 +723,8 @@ static void init(void) {
 #endif
 
   app_message_register_inbox_received(inbox_received);
-  app_message_open(256, 32);
+  // Both city names at their longest in a non-Latin script it passes 256 bytes, and a larger message is dropped without a word.
+  app_message_open(512, 32);
 }
 
 static void deinit(void) {

@@ -27,6 +27,13 @@
     "capabilities": [
       "location"
     ],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To work out the Qibla direction and the magnetic declination from where you are. Your location stays on your phone and watch.",
+        "required": true
+      }
+    ],
     "messageKeys": [],
     "resources": {
       "media": [

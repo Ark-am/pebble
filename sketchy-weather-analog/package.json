@@ -28,6 +28,28 @@
       "health",
       "configurable"
     ],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are, which is what this face is built around.",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To fetch the current weather from Open-Meteo, which is sent your location rounded to about a kilometre.",
+        "required": true
+      },
+      {
+        "name": "Health",
+        "reason": "To show your steps and other activity on the face, if you choose them.",
+        "required": false
+      }
+    ],
     "messageKeys": [
       "TEMPERATURE",
       "CONDITION",

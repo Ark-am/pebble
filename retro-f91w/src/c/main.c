@@ -1586,7 +1586,9 @@ static void init(void) {
 
   app_message_register_inbox_received(inbox_received);
   // The phone sends the weather when it starts, if the top row shows it.
-  app_message_open(512, 32);
+  // The settings arrive as one message: with every label at its longest it
+  // passes 512 bytes, and a larger message is dropped without a word.
+  app_message_open(1024, 32);
 }
 
 static void deinit(void) {
