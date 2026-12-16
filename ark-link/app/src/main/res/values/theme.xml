@@ -1,0 +1,38 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="icon_background">#2948CE</color>
+    <color name="paper_light">#F5F6FA</color>
+    <color name="paper_dark">#101219</color>
+    <color name="accent_light">#294CD6</color>
+    <color name="accent_dark">#AABEFF</color>
+    <string name="app_name">Ark-Link</string>
+    <string name="enabled_count">%1$d of %2$d on</string>
+    <item type="id" name="page_scroll"/>
+    <!-- Android creates the launch window before our saved appearance is available. -->
+    <style name="LaunchTheme" parent="AppDark">
+        <item name="android:windowBackground">@color/icon_background</item>
+        <item name="android:statusBarColor">@color/icon_background</item>
+        <item name="android:navigationBarColor">@color/icon_background</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/icon_background</item>
+    </style>
+    <style name="AppTheme" parent="AppLight"/>
+    <style name="AppLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper_light</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">@color/accent_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/paper_light</item>
+        <item name="android:navigationBarColor">@color/paper_light</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
+    </style>
+    <style name="AppDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/paper_dark</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">@color/accent_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/paper_dark</item>
+        <item name="android:navigationBarColor">@color/paper_dark</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
+    </style>
+</resources>

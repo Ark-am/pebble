@@ -1,27 +1,13 @@
-Phone Dialer has been the most involved app build for us at Ark-am. 
+Place a call from your Pebble using the keypad, a favorite or a number in your contacts. The Recent calls list shows the last 50 calls you started with Phone Dialer. You can clear this list in Ark-Link.
 
-As the name suggest, this app lets you place calls from your Pebble watch without reaching for your phone. Call from your favourite's list, browse your contacts, call back someone from your recent calls list, or click on any number on the keypad (touchscreen supported).
+Use the buttons on any supported watch. On Pebble Time 2 and Pebble Round 2, you can also tap the keypad, swipe through contacts and see a contact photo or initials during a call. In the Pebble app, choose a light or dark theme and arrange the main menu.
 
-Favorites shows your starred contacts, and Contacts is grouped from A to Z so you can find anyone in a few presses. Recent calls lists your latest 100 calls, with missed, incoming, and outgoing calls clearly marked. The keypad covers digits, *, #, and + for international numbers.
+Set up on Android
+1. Update Phone Dialer on your watch and install Ark-Link by Ark-am from Google Play.
+https://play.google.com/store/apps/details?id=com.arkam.companion
+2. In Ark-Link, enable Phone Dialer and allow calls. Select Contacts if you want to browse names or favorites.
+3. For call status, the timer, audio switching and mute, link your watch on Android 12 or later. You can also enable ending calls on supported phones.
 
-Key features during a call, your watch becomes a remote:
-- See who you're calling and their number, even for a number typed on the keypad that belongs to a contact
-- On Pebble Time 2 and Pebble Round 2, see the contact's photo, or their initials when they have no photo
-- Watch the call go from Calling to Connected with a running timer
-- Switch the sound between the phone, the speaker, and a Bluetooth device
-- Mute and unmute your microphone
-- Hang up with the Down button or by tapping End.
-- In Settings, choose a dark or light theme, arrange the main menu in the order you use most, and switch touch input and tap vibration on or off.
+Your recent calls stay on your devices. Ark-Link does not read your phone's call log. If you use two SIMs, set a default calling SIM. For emergency calls, use your phone directly.
 
-On Pebble Time 2 and Pebble Round 2, tap keys, swipe through lists, and tap the call controls. Otherwise, use the buttons. 
-
-Android only. Phone Dialer requires its free Android companion app, located on our website:
-https://ark-am.com/projects/pebble-apps
-
-Or Download the app directly from:
-https://ark-am.s3.us-east-1.amazonaws.com/App_Pebble/phone-dialer-1.7.0-android.apk
-
-Once installed, allow Phone access to make and end calls, Contacts for Favorites and Contacts, and Call history for Recent calls; each feature works on its own. Additionally, link your Pebble once in the companion app to switch the sound, mute, and see the call status and timer from your watch. If the companion app can't find your Pebble when linking, turn your phone's Bluetooth off and on again, then tap "Link your Pebble" within a few seconds while the watch reconnects. Your contacts and call history stay on your phone and watch and are never sent to a server. On dual-SIM phones, set a default calling SIM. For emergencies, use your phone directly. Android 12 and newer.
-
-Created by Ark-am LLC. Discover our work and custom software development services:
-https://ark-am.com/
+Ark-am LLC • https://ark-am.com/projects/pebble-apps

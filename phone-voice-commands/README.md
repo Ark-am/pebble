@@ -3,8 +3,8 @@
 Speak a command into your Pebble and have your Android phone carry it out.
 
 The watch turns your speech into text with Pebble dictation and sends the
-text to an Android companion app. The companion works out what you asked for,
-does it, and sends a short reply back to the watch.
+text to [Ark-Link](../ark-link/). The companion carries out the
+command and sends a short reply to the watch.
 
 ## Store artwork
 
@@ -28,8 +28,7 @@ Release files and store submission steps are in [PUBLISHING.md](PUBLISHING.md).
   Pebble and Pebble Steel (Aplite) are not supported.
 - An Android 7.0+ phone with a Pebble/Core phone app that supports
   dictation and PebbleKit Android 2.
-- The included Android companion app.
-- JDK 21 or newer and Android SDK platform 36 when building the companion.
+- [Ark-Link for Android](https://play.google.com/store/apps/details?id=com.arkam.companion).
 
 ## Build the watch app
 
@@ -46,39 +45,16 @@ The installable bundle is created at:
 build/phone-voice-commands.pbw
 ```
 
-## Build the Android companion
-
-From `android/`:
-
-```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
-```
-
-Install it on a connected Android phone:
-
-```sh
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-This is a sideload build signed with the build machine's debug key.
-
 ## Set up
 
-1. Install the Android APK first, then install the PBW through the Pebble
-   phone app.
-2. Open **Phone Voice Commands** on the phone and tap **Allow Contacts**,
-   **Allow Phone** and **Allow SMS** for calling and texting. Each is
-   optional: without one, only the commands that need it reply with what to
-   allow, such as **Allow SMS in the phone app**.
-3. On Android 10 and newer, tap **Link your Pebble**. Android lists nearby
-   Pebble watches; choose yours and allow it. Android only lets the companion
-   open the clock, maps and other apps from the background once a watch is
-   linked. Without the link, timers, alarms, directions and opening apps reply
-   **Link your Pebble in the phone app**; the other commands still work.
-
-Until each step is done, the top of the companion's screen lists the commands
-still waiting on it, such as **Texts: allow SMS**; once all are done it says
-it is ready.
+1. Install [Ark-Link](../ark-link/) on the phone and update
+   **Phone Voice Commands** to 1.2.0 through the Pebble phone app. The
+   legacy project in `android/` serves older watch builds.
+2. In Ark-Link, enable **Phone Voice Commands**. Allow calls for voice
+   dialing and Contacts to look up people by name. Leave either off if you
+   do not need it.
+3. On Android 10 or later, link your watch for timers, alarms, directions,
+   app launches and text drafts. Review and send drafts in your messaging app.
 
 ## Use
 
@@ -98,8 +74,9 @@ for **No response from phone** after 10 seconds, so a late reply cannot cover
 the next command. One short
 vibration means the command worked; two mean it did not.
 
-The companion's screen on the phone shows the last command it received and
-the reply it sent. It updates while open, which helps when testing.
+Ark-Link processes the command on your phone and keeps no transcript
+history. Your Pebble app handles dictation. Review its settings for details
+about speech recognition.
 
 ## Quick commands
 
@@ -125,8 +102,8 @@ The words that were not changed are kept exactly as dictated, so a corrected
 text message keeps its wording. At most two words are changed, and contact,
 app and place names are never altered.
 
-The sound-alike list is in `Suggester`; add to it from the phrases the
-companion's **Last command** screen shows were misheard.
+Add misheard words to the sound-alike list in `Suggester` and cover them in
+`SuggesterTest`.
 
 ## Settings
 
@@ -138,7 +115,7 @@ In the Pebble phone app, open **Phone Voice Commands** and tap the settings
   **Select**.
 - **Confirm before sending**: on by default, showing what you said so you can
   accept or retry it. When off, the words go to the phone as soon as you stop
-  speaking, which includes calls and texts.
+  speaking. Calls start immediately. Texts still need confirmation on your phone.
 - **When it works**: stay open (default), or return to the watchface two
   seconds after a successful command. A failed command always stays on screen.
 - **Vibrate**: one pulse for success and two for failure; on by default.
@@ -163,10 +140,10 @@ spoken or dictated as digits.
 | "Volume up", "turn it down", "mute", "unmute" | Changes the media volume |
 | "Volume 50 percent", "volume 7", "max volume" | Sets the media volume; a number up to 10 means tenths |
 | "Play", "pause", "next song", "previous song" | Controls whichever app is playing, or last played, media |
-| "Open Spotify", "launch the camera" | Opens the installed app with the closest name |
+| "Open Spotify", "launch the camera" | Opens a matching installed app when the name is unambiguous |
 | "Call Mom", "call Sam on his mobile", "ring Dad at work" | Calls the contact: the number asked for, or else their default |
 | "Call 555 1234", "dial +1 555 123 4567" | Calls the number |
-| "Text Sam I'm running late", "send a message to Mom saying happy birthday" | Sends the message straight away, to the contact's mobile number |
+| "Text Sam I'm running late", "send a message to Mom saying happy birthday" | Opens a draft in your messaging app |
 | "Navigate to the airport", "take me home", "walk to the park" | Starts directions in Google Maps, or searches in another maps app |
 | "Help" | Lists a few examples on the watch |
 
@@ -175,17 +152,15 @@ Cancelling or changing an existing alarm or timer is not supported; asking to
 phone's Clock app. Opening an app while the phone is locked opens it behind the
 lock screen.
 
-Contact names must match whole words, so "Al" does not call Alice. When two
-contacts match, such as two people called Sam, the watch asks **Which one?**
-and lists them (up to six); pick one with **Select** and the call or text goes
-ahead. **Back** closes the list and shows the names, so you can say the full
-name instead. A favourite contact wins such a tie.
+Contact names must match whole words, so "Al" does not call Alice. A unique
+favorite wins a tie. For other ties, the watch asks **Which one?** and lists
+up to six names. Pick one with **Select** to start the call or open a draft.
+Press **Back** to close the list and try a full name. If two entries would
+look the same on the watch, the app asks for a phone number.
 
-Texts keep the words, capitals and punctuation as dictated, and the watch's
-confirmation screen shows them before anything is sent. They go out on the
-phone's default SIM and appear in the messaging app. The watch replies
-**Text sent** once Android confirms it left the phone, or **Sending** if
-that takes longer than a few seconds.
+The companion passes the draft to your messaging app using Android's
+`ACTION_SENDTO`. The watch prompts you to review and send on your phone.
+Ark-Link does not ask for SMS permission.
 
 The phrases are recognised by `CommandParser`; its unit tests list every
 accepted form.
@@ -201,11 +176,11 @@ accepted form.
 | 9 | `SUGGESTION` | phone → watch | With `RESULT` 2, a corrected phrase to offer as "Did you mean…?"; up to 255 bytes |
 | 10–15 | `QUICK_1` … `QUICK_6` | settings page → watch | Quick command phrases: up to 63 characters on the Settings page, sent as at most 191 bytes of UTF-8 each |
 | 16 | `CHOICES` | phone → watch | With `RESULT` 2, contact names for the **Which one?** list, one per line; up to six names, 255 bytes in all |
-| 17 | `CHOICE` | watch → phone | The row picked from that list, counting from `0`; the phone finishes the call or text it was asked for |
+| 17 | `CHOICE` | watch → phone | The zero-based row to use for the call or draft |
 
 The watch app UUID and Android package name are matched:
 
 ```text
 Watch UUID:      01430625-332e-46aa-b212-89d36377c0a5
-Android package: com.arkam.pebblevoicecommands
+Android package: com.arkam.companion
 ```

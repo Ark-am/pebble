@@ -1,0 +1,26 @@
+Ark-Link connects Ark-am’s Pebble watch apps to your Android phone. Turn on the apps you’ve installed on your watch and choose what each can do. If you only use Phone Sound Mode, for example, you can leave calls and contacts off.
+
+Phone Dialer
+Allow phone calls to dial from your wrist. Contacts access adds names, photos and favorites. Your watch shows the last 50 numbers dialed through Phone Dialer. Clear them in Settings.
+
+On Android 12 or later, you can link a supported Pebble for call controls. Allow Nearby devices access and approve the Android watch profile to check call status, mute, hang up or switch audio.
+
+Phone Sound Mode
+Switch your phone between normal, vibrate and silent. This watch app only needs Do Not Disturb access.
+
+Phone Voice Commands
+Say “Pause the music” or “Turn on the flashlight” on a watch with a microphone and Pebble dictation. Saved quick commands work without a microphone. To call someone by name, allow Phone calls and Contacts for this watch app.
+
+On Android 10 or later, use Watch link to open apps, set timers and alarms, get directions or draft a text. Review and send texts in your phone’s messaging app.
+
+On Android 12 or later, choose Find watch to let Android search for your Pebble without giving Ark-Link Nearby devices access. If your Pebble is already paired, you can choose Paired devices and allow Nearby devices access to pick it from a list. Neither option requests the Android watch profile for call controls.
+
+Getting started
+Pair your watch in the Pebble app from Core Devices. Install or update the Ark-am apps you want in the Pebble Store, then turn on the matching apps in Ark-Link. Older watch apps require their original Android companions. Once the updated apps work with Ark-Link, you can remove the old companions.
+
+Appearance
+Choose Light or Dark in Settings → Appearance, or select System to match your phone. Short transitions between screens respect Android’s Remove animations setting.
+
+Ark-Link is an independent app by Ark-am LLC. It has no ads and requires no account. Pebble handles dictation. Ark-Link processes commands on your phone and replies through the Pebble app. Replies on your watch can include a suggested correction to a text draft or the destination you requested. Ark-am does not receive your contacts or commands.
+
+Watch actions require a supported Pebble and the Pebble phone app. Some features depend on your Android version, phone settings and installed apps. Calls require a phone with calling service. Standard carrier charges may apply.

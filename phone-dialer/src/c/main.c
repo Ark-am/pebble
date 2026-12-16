@@ -330,15 +330,14 @@ static bool apply_settings(DictionaryIterator *iterator);
 static const char *result_message(int32_t result) {
   switch (result) {
     case RESULT_PERMISSION_REQUIRED:
-      return "Allow access on phone";
+    case RESULT_CALL_LOG_PERMISSION:  // Older companions used 4 for call log access.
+      return "Open Ark-Link";
     case RESULT_NOT_FOUND:
       return "Number unavailable";
-    case RESULT_CALL_LOG_PERMISSION:
-      return "Allow call history";
     case RESULT_INVALID_NUMBER:
       return "Invalid number";
     case RESULT_HANGUP_PERMISSION:
-      return "Allow Phone on phone to end calls";
+      return "Allow end calls in Ark-Link";
     case RESULT_HANGUP_UNSUPPORTED:
       return "End the call on the phone";
     default:
@@ -499,7 +498,7 @@ static void list_finish_page(ListView *view) {
 
   view->state = LIST_STATE_READY;
   if (view->total == 0) {
-    view->message = view->list == LIST_RECENTS ? "No recent calls"
+    view->message = view->list == LIST_RECENTS ? "No watch calls yet"
       : view->list == LIST_FAVORITES ? "No favorites" : "No contacts";
   }
   menu_layer_reload_data(view->menu_layer);
@@ -1711,7 +1710,7 @@ static void call_hang_up(ClickRecognizerRef recognizer, void *context) {
   }
   if (s_call_companion_version < COMPANION_CAN_HANG_UP) {
     // An older phone app would never answer; say so now instead of timing out.
-    call_show_error("Update Phone Dialer on your phone");
+    call_show_error("Update Ark-Link");
     vibes_short_pulse();
     return;
   }
@@ -1756,7 +1755,7 @@ static void call_switch_audio(ClickRecognizerRef recognizer, void *context) {
     return;
   }
   if (s_call_companion_version < COMPANION_CAN_SWITCH_AUDIO) {
-    call_show_error("Update Phone Dialer on your phone");
+    call_show_error("Update Ark-Link");
     call_layout();
     vibes_short_pulse();
     return;
@@ -1779,7 +1778,7 @@ static void call_toggle_mute(ClickRecognizerRef recognizer, void *context) {
     return;
   }
   if (s_call_companion_version < COMPANION_CAN_MUTE) {
-    call_show_error("Update Phone Dialer on your phone");
+    call_show_error("Update Ark-Link");
     call_layout();
     vibes_short_pulse();
     return;
@@ -1813,7 +1812,7 @@ static void call_audio_changed(int32_t route, int32_t routes, bool muted, int32_
   s_audio_muted = routes && muted;
   if (!routes && asked) {
     call_show_error(asked == AUDIO_NEEDS_ANDROID_12 ? "Needs Android 12 on phone"
-                                                    : "Link Pebble in phone app");
+                                                    : "Link in Ark-Link");
     call_layout();
     vibes_short_pulse();
   } else if (s_call_state == CALL_ACTIVE) {

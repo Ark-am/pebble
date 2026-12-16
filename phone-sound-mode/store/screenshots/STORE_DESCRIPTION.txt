@@ -1,18 +1,12 @@
-Phone Sound Mode puts your phone's ringer at most 2-clicks-out*. Switch your phone to Normal, Silent, or Vibrate straight from your Pebble watch.
+Silence your phone from your wrist, switch to Vibrate for a meeting or turn the ringer back on when you leave.
 
-Open the app, choose a mode, and you're done; the list can be reordered from the Pebble app. A short vibration confirms that your phone has changed, and the app returns to your watch-face after the confirmation. If the change can't be made, the app stays open and tells you why, so you can try again.
+Open Phone Sound Mode on your Pebble and choose Vibrate, Normal or Silent. A short vibration confirms the change, then the watch returns to your watchface. If Android can't switch modes, the app stays open so you can try again.
 
-Clear icons for each mode make it easy to pick the right one at a glance. On colour watches each mode has its own colour (green for Normal, blue for Silent, grey for Vibrate), and the status bar turns that colour when your phone confirms the change, or red if something goes wrong.
+Set up on Android
+1. Update Phone Sound Mode on your watch and install Ark-Link by Ark-am from Google Play.
+https://play.google.com/store/apps/details?id=com.arkam.companion
+2. In Ark-Link, enable Phone Sound Mode and grant Do Not Disturb access. Android uses this access to switch into and out of Silent mode.
 
-Android only. Phone Sound Mode requires its free Android companion app, located on our website:
-https://ark-am.com/projects/pebble-apps
+You can use Phone Sound Mode on its own without giving the companion access to contacts or calls.
 
-Or Download the app directly from:
-https://ark-am.s3.us-east-1.amazonaws.com/App_Pebble/phone-sound-mode-version-1.apk
-
-Once installed, open the companion app and allow Do Not Disturb access, which Android needs to reliably switch into and out of Silent mode. Nothing is sent to a server; the watch talks only to your phone.
-
-Created by Ark-am LLC. Discover our work and custom software development services:
-https://ark-am.com/
-
-*Shout out to the YouTube channel, "Dave Moss Tuning".
+Ark-am LLC • https://ark-am.com/projects/pebble-apps

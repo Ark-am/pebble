@@ -12,15 +12,19 @@ A growing collection of independent apps and watch faces for the Pebble watches.
 | Flint | Pebble 2 Duo | 144 × 168, black and white |
 | Gabbro | Pebble Round 2 | 260 × 260 round, colour, touch |
 
+## Android companion
+
+[Ark-Link](./ark-link/) is the shared Android app for Phone Dialer, Phone Sound Mode and Phone Voice Commands. Update the watch apps and enable only the ones you use. The original Android subprojects are kept for older watch versions.
+
 ## Projects
 
 | Project | Description | Platforms |
 | --- | --- | --- |
-| [Phone Dialer](./phone-dialer/) | Dial numbers, returns Recent Calls, and calls from Favorites and/or Contacts on a paired Android phone using the native companion app. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
+| [Phone Dialer](./phone-dialer/) | Dial numbers, redial recent watch calls and browse favorites or contacts on a paired Android phone. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
 | [Phone Sound Mode](./phone-sound-mode/) | Changes the Android phone's sound mode (Vibrate, Normal, Silent) using the native Android companion app. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
 | [Qibla Compass](./qibla-compass/) | Points toward the Qibla using the watch compass or the sun, the phone's location, and magnetic-declination correction. | Emery and Flint, but currently not fully operational |
 | [Qibla-Tasbih](./qibla-tasbih/) | Dhikr counter with the after-prayer tasbih of 100, eight other dhikr in Arabic with their transliteration and meaning, a target and rounds for each, and a vibration at the end of each set. Everything runs on the watch. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
-| [Phone Voice Commands](./phone-voice-commands/) | Sends dictated commands from the watch to a paired Android phone: calls, texts, directions, timers, alarms, media and more. | Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
+| [Phone Voice Commands](./phone-voice-commands/) | Sends dictated commands from the watch to a paired Android phone: calls, text drafts, directions, timers, alarms, media and more. | Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
 | [Baltic](./baltic/) | Dress-watch face with Breguet-style numbers, a minute scale, a small seconds dial, and five dial colours. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
 | [Gnomon 2](./epoch/) | Classic analog watch-face with turned hour numbers and tapered hands, plus weather, health data, the date, a battery ring, and connection and Quiet Time alerts. Heavily inspired by the Gnomon watch-face. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
 | [Meridian](./meridian/) | Analog watch-face with weather, date, battery, connection and Quiet Time alerts, and health data. | Aplite, Basalt, Chalk, Diorite, Emery, Flint, and Gabbro |
@@ -53,6 +57,7 @@ Follow a project's link for its requirements, build instructions, testing steps,
 ```text
 .
 ├── .gitignore               # Shared ignore rules for every project
+├── ark-link/                # Shared Android app and Google Play release tools
 ├── qibla-compass/           # Qibla direction app
 ├── qibla-tasbih/            # Dhikr counter app
 ├── phone-sound-mode/        # Watch app and Android companion

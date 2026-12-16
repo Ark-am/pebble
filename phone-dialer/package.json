@@ -1,7 +1,7 @@
 {
   "name": "phone-dialer",
   "author": "ark-am",
-  "version": "1.1.9",
+  "version": "1.2.0",
   "keywords": [
     "pebble-app"
   ],
@@ -73,10 +73,10 @@
     },
     "companionApp": {
       "android": {
-        "url": "https://github.com/ark-am/pebble-phone-dialer",
+        "url": "https://play.google.com/store/apps/details?id=com.arkam.companion",
         "apps": [
           {
-            "package": "com.arkam.pebbledialer"
+            "package": "com.arkam.companion"
           }
         ]
       }

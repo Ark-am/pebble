@@ -1,0 +1,7 @@
+<en-US>
+Update your Ark-am apps in the Pebble Store, then choose access for each in Ark-Link.
+
+On Android 12 or later, use Find watch in Phone Voice Commands without granting Nearby devices access. Choose Paired devices to allow access and select an existing pairing. Phone Dialer checks that Android allows linked call controls.
+
+Choose System, Light or Dark in Settings → Appearance. Transitions respect Android’s Remove animations setting.
+</en-US>

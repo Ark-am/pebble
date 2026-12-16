@@ -1,6 +1,17 @@
 # Phone Voice Commands publishing files
 
-## Release
+## Release 1.2.0
+
+Use [Ark-Link](../ark-link/) for Android. From this directory,
+run `python3 ../ark-link/tools/build-watches.py` to build and verify
+all supported watch platforms. Once Ark-Link is available on Google
+Play, use the PBW, release notes and store description under
+`../ark-link/watch-output/` to update the existing watch listing.
+
+## Release 1.1.1 archive
+
+The rest of this file documents the previous standalone Android release.
+Use these instructions only with the matching 1.1.1 sources.
 
 | Field | Value |
 | --- | --- |

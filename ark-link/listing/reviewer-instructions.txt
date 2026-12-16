@@ -1,0 +1,24 @@
+Ark-Link 1.0.3 (version code 4) requires no account, subscription or login.
+
+Without a watch
+Open a watch app in Ark-Link, turn it on and tap Allow next to a feature. Decline and return to the list. Each watch app has separate access choices. For example, granting Contacts to Phone Dialer leaves Contacts off in Phone Voice Commands.
+
+In Settings → Appearance, choose Dark or Light, then return to the home screen. Select System to match the phone’s theme. Enable Remove animations in Android settings to check navigation with motion disabled.
+
+With a watch
+Pair a Pebble in the official Pebble app by Core Devices (coredevices.coreapp). Use Phone Dialer 1.2.0, Phone Sound Mode 1.1.0 or Phone Voice Commands 1.2.0 by Ark-am. Install the matching update from the Pebble Store or open its PBW with the Pebble phone app. Older versions use separate Android companions.
+
+Phone Sound Mode
+Enable this app alone. Allow Do Not Disturb access for Ark-Link in Android settings. Choose Vibrate on the watch, then restore Normal. No contacts or calls are needed.
+
+Phone Voice Commands
+On a supported watch, press Up when the watch app opens to choose a saved quick command. Spoken commands require a watch microphone and working Pebble dictation.
+
+To check linking on Android 12 or later, start without a prior Ark-Link association or Nearby devices grant. Enable Phone Voice Commands and tap Link beside Watch link. Choose Find watch to use Android discovery without granting Nearby devices access. Cancel before linking to try the other option. Choose Paired devices, allow Nearby devices and pick your paired Pebble. Neither route requests the watch profile for call controls. After linking, try opening a timer or a text draft. Texts require review and sending in the phone’s messaging app.
+
+Phone Dialer
+Use a phone that can place calls. Allow Phone calls and leave Contacts off to try the keypad with a non-emergency number you control. Carrier charges may apply. To check names and favorites, allow Contacts separately.
+
+On Android 12 or later, tap Link beside Call controls. Select a paired Pebble and approve the Android watch profile. Ark-Link checks whether Android allows it to manage ongoing calls. Check mute and hang-up on a call started through Phone Dialer. Clear the list in Settings → Clear recent watch calls.
+
+Support is available at contact@ark-am.com.

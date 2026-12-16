@@ -1,0 +1,13 @@
+# Generated packages, signing reports and previews
+/watch-output/
+/release-output/
+/app/debug/
+/app/release/
+Ark-Link-*.zip
+
+# Generated Google Play artwork and captures. Keep Android resources in app/src.
+/store-screenshots/
+/listing/**/*.png
+/listing/**/*.jpg
+/listing/**/*.jpeg
+/listing/**/*.webp

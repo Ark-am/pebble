@@ -5,6 +5,7 @@ Thumbs.db
 # Editors and IDEs
 .idea/
 .vscode/
+.claude/settings.local.json
 *.iml
 *.swp
 *.swo
@@ -26,18 +27,36 @@ dist/
 
 # Android and Gradle-generated files
 .gradle/
+.kotlin/
 local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+*.apk
+*.apks
+*.aab
+*.apk.idsig
 
 # Local configuration and signing material
 .env
 .env.*
 !.env.example
+.signing/
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pk8
+*.key
 key.properties
+keystore.properties
+signing.properties
+upload.properties
+
+# Python release tools
+__pycache__/
+*.pyc
+.venv/
 
 # Test, coverage, and temporary output
 coverage/

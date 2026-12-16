@@ -277,7 +277,7 @@ static void inbox_received(DictionaryIterator *iterator, void *context) {
 
   const int32_t result = result_tuple->value->int32;
   if (result == RESULT_PERMISSION_REQUIRED) {
-    set_error("Grant access on phone");
+    set_error("Open Ark-Link");
     return;
   }
 

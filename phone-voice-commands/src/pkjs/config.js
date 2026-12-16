@@ -44,7 +44,7 @@ module.exports = [
         messageKey: 'CONFIRM',
         label: 'Confirm before sending',
         description: 'Shows what you said so you can accept or retry it. ' +
-          'When off, calls and texts go out as soon as you stop speaking.',
+          'When off, calls start immediately. Review and send text drafts on your phone.',
         defaultValue: true
       }
     ]

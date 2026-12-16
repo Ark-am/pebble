@@ -1,7 +1,7 @@
 # Phone Dialer for Pebble
 
-Dial a number, return a recent call, or call a favorite/contact from your Pebble
-through the included Android companion.
+Dial a number, call a contact or redial a recent watch call through
+[Ark-Link](../ark-link/).
 
 ## Store artwork
 
@@ -10,44 +10,21 @@ through the included Android companion.
 
 ## Install
 
-Build both packages first (see [Build and validate](#build-and-validate)):
-the Android companion APK and the watch app PBW, which runs on Aplite, Basalt,
-Chalk, Diorite, Emery, Flint and Gabbro.
+Phone Dialer 1.2.0 supports Aplite, Basalt, Chalk, Diorite, Emery, Flint and
+Gabbro. Update both the watch app and its Android companion. Older watch
+builds route requests to the separate Android project in `android/`.
 
-1. Copy the APK to an Android 7.0+ phone and open it. Allow installation from
-   that file/browser app when Android asks.
-2. Open **Phone Dialer** on the phone. Tap **Allow Phone** to enable calling
-   (and, on Android 9 and newer, ending calls from the watch),
-   **Allow Contacts** for Favorites/Contacts, and **Allow Call history** for
-   Recent calls. These permissions are independent; denying call history does
-   not disable the keypad or contacts. On Android 12 and newer, also tap
-   **Link your Pebble** under **Call controls**. Allow **Nearby devices** when
-   asked (it lets the app list your paired Bluetooth devices), choose your
-   watch if a list appears, and confirm. The Pebble must already be paired in
-   the Pebble app; the phone does not need to be discoverable. This lets the
-   watch switch a call between the phone, the speaker and Bluetooth.
-3. Open the PBW with your Pebble/Core phone app and install it on your paired
-   watch. The phone app must support PebbleKit Android 2 (as used by Phone
-   Sound Mode). Install **both** updated packages.
-4. Open **Phone Dialer** on the watch.
+1. Pair the watch in a Pebble phone app that supports PebbleKit Android 2.
+2. Install [Ark-Link](https://play.google.com/store/apps/details?id=com.arkam.companion)
+   on Android 7.0 or later. Enable **Phone Dialer** and allow calls.
+3. Choose Contacts to browse Favorites and Contacts. On Android 12 or newer,
+   link your Pebble to follow call status and manage audio and mute. Ending
+   calls is available on supported phones.
+4. Update **Phone Dialer** through the Pebble app and open it on the watch.
 
-This is a sideload build, signed with the build machine's Android debug key,
-not a Play Store release. An existing installation signed with a different
-key cannot be updated in place; Android reports a signature mismatch. Removing
-that old companion resets its permission settings; install this APK afterwards.
-
-For USB installation with Android debugging enabled:
-
-```sh
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Android treats `READ_CALL_LOG` as a hard-restricted permission: the installer
-must allowlist it before the user can grant it. If Call history remains blocked,
-use the USB installation command above (do not use `--restrict-permissions`),
-then reopen the companion and allow Call history. Device-management policy may
-still disallow it. The app shows a permission error instead of an empty history.
-See [Android's permission documentation](https://developer.android.com/reference/android/Manifest.permission#READ_CALL_LOG).
+Ark-Link keeps up to 50 recently dialed numbers and their timestamps
+privately on your phone. Clear the list in Ark-Link. It never reads
+the system call log.
 
 ## Watch controls
 
@@ -76,10 +53,8 @@ See [Android's permission documentation](https://developer.android.com/reference
   brings the highlight back. `+` is available at the beginning only. Press
   **Call** to place the call. Up from the first key wraps directly to Call.
   Numbers can contain up to 31 characters.
-- **Recent calls**: the latest 100 system call-log entries, newest first, with
-  incoming/outgoing/missed/declined/blocked type and date/time. Select an entry
-  to call back. Private and unknown numbers are displayed but cannot be
-  called.
+- **Recent calls** shows recent outgoing calls from Phone Dialer, newest
+  first. Select a row to dial that number again.
 - **Favorites**: phone numbers of starred contacts.
 - **Contacts**: grouped by A–Z and `#`, then listed by name and number type.
   Contacts with multiple numbers appear once per number. Select a number to
@@ -91,7 +66,7 @@ left for the app, so there lists show 10 rows per page, the inbox is 512 bytes,
 and a list covered by another window frees its rows and fetches them again
 when it comes back.
 Contact names are shortened to fit the watch; dialing resolves the full number
-from the phone's current contact or call-log record. No number is derived from
+from the current contact or local list of recent calls. No number is derived from
 truncated display text.
 
 Once Android accepts the call, the watch vibrates and shows the call screen:
@@ -108,9 +83,9 @@ Contacts. Press Select (or tap the
 microphone) to mute or unmute; while muted it turns red-orange and is crossed
 out. The audio button shows where the call is heard (**Phone**,
 **Speaker**, **Headset** or **Bluetooth**); press Up (or tap it) to move the
-call to the next one available. This needs the Pebble linked under **Call
-controls** in the phone app (Android 12 and newer); without it, the watch says
-**Link Pebble in phone app**, or **Needs Android 12 on phone**. Press Down (or tap **End** on touch watches) to hang up; Back leaves the screen and the call
+call to the next one available. This needs the Pebble linked in Ark-Link
+(Android 12 and newer). Press Down (or tap **End** on touch watches) to
+hang up. Press Back to leave the screen while the call
 continues on the phone. When the call ends, whether from the watch, the phone
 or the other person, the watch shows **Call ended** and returns to its
 watchface. Calling means Android placed the call; it does not show whether the
@@ -120,9 +95,8 @@ Use the phone itself for emergency calls. Short/service-code support depends on
 Android and the carrier.
 
 If a list shows **No response**, verify the Pebble connection and select it to
-retry. **Allow call history** means enable Call history in the companion;
-**Allow access on phone** means enable Phone or Contacts as appropriate.
-Permission buttons open app settings after Android stops showing the prompt.
+retry. **Open Ark-Link** means check the Phone Dialer feature and its
+access to calls or contacts on the phone.
 
 Selecting a contact, a recent call or the keypad's **Call** key places the
 call straight away. If the phone cannot be reached at that moment, the screen
@@ -133,43 +107,38 @@ cannot create a second request for the same call.
 
 ## Build and validate
 
-Requirements: Pebble SDK/tool, JDK 21+, Android SDK platform/build tools 36.
-Use Android Studio's bundled JDK if the default Java installation is older.
+With the Pebble SDK and Node.js installed, run these commands in `phone-dialer/`.
 
 ```sh
-# From phone-dialer/
-npm install      # the settings page library (Clay)
+npm ci
 pebble build
-
-cd android
-./gradlew assembleDebug testDebugUnitTest lintDebug
 ```
 
-Outputs: `build/phone-dialer.pbw` and
-`android/app/build/outputs/apk/debug/app-debug.apk`.
+The PBW is at `build/phone-dialer.pbw`. To build all watch updates and check
+their metadata, run `python3 ../ark-link/tools/build-watches.py`.
+See [Ark-Link](../ark-link/) for Android build instructions.
 
-Before relying on the app, check on a physical paired phone/watch: granting and
-denying each permission independently, calls with the phone locked/backgrounded,
-recent incoming/outgoing/missed calls, and any dual-SIM prompt. A desktop build
-and emulator cannot verify the phone manufacturer's Telecom behavior.
+On a physical phone and paired watch, check each permission independently,
+calls with the phone locked, previously dialed numbers, clearing the list
+and any dual-SIM prompt.
 
 ## Protocol and data
 
 The watch and companion use the AppMessage keys in `package.json`. The watch
 app also has a small PebbleKit JS part, `src/pkjs/`, which only serves the
 Settings page; the Pebble phone app delivers the watch's messages to both it
-and the Android companion. The watch UUID and native Android package are
-unchanged:
+and the Android companion. The watch UUID is unchanged. The Android package
+is shared with other Ark-am apps.
 
 ```text
 Watch UUID:      8269f312-4d4c-4149-95fa-9f5042fcf467
-Android package: com.arkam.pebbledialer
+Android package: com.arkam.companion
 ```
 
 | Request | Watch sends | Phone replies |
 | --- | --- | --- |
 | List (`REQUEST=1`) | `LIST` (0 favorites, 1 letters, 2 contacts, 3 recents), `FILTER`, `OFFSET`, `LIMIT`, `CAPACITY` | `TOTAL`, `OFFSET`, `ITEMS`; last packet also has `FINAL` |
-| Call record (`REQUEST=2`) | `ITEM_ID` (decimal string), `LIST` (3 for call log, otherwise contacts) | `RESULT` |
+| Call record (`REQUEST=2`) | `ITEM_ID` (decimal string), `LIST` (3 for local recents, otherwise contacts) | `RESULT` |
 | Dial number (`REQUEST=3`) | `NUMBER` (validated keypad text) | `RESULT` |
 | Hang up (`REQUEST=5`) | nothing else | `RESULT` |
 | Audio output (`REQUEST=6`) | `AUDIO_ROUTE` (1 phone, 2 Bluetooth, 4 headset, 8 speaker) | An audio update (below) |
@@ -183,7 +152,7 @@ matter; it needs the Contacts permission). Every call reply carries
 `COMPANION_VERSION` (2: can hang up; 3: can also switch audio; 4: can also
 mute).
 Companions from before hang-up send no version; the watch then says
-**Update Phone Dialer on your phone** when End is pressed, instead of waiting
+**Update Ark-Link** when End is pressed, instead of waiting
 for a reply that never comes. While that call lasts, the companion checks Android's audio mode once
 a second (`MODE_IN_CALL` needs no extra permission) and, when the call ends,
 sends `CALL_STATE` (0, ended) to the watch unprompted. If the phone never
@@ -223,12 +192,9 @@ handling. `AUDIO_ROUTES` of 0 with `AUDIO_ASKED` set means the phone cannot
 switch audio: 1, the Pebble is not linked; 2, the phone is older than
 Android 12.
 
-Hanging up goes through `CallControlService` when the Pebble is linked: it
-disconnects the call to the number the watch dialled, or else the newest call
-that is not ringing, so a call waiting on top is never rejected by mistake.
-This needs no extra permission. Without the link, or if no such call is found,
-it falls back to `TelecomManager.endCall()`, which needs `ANSWER_PHONE_CALLS`
-and Android 9 or newer. `REQUEST=4` is unused, as it was the old settings sync.
+The companion can end a matching call through `CallControlService` when
+linked. On Android 9 or newer it can also use `TelecomManager.endCall()`
+with permission to end calls. `REQUEST=4` remains reserved.
 
 The Settings page sends `THEME` (0 dark, 1 light), `MENU_1` to `MENU_4`
 (0 Dialer, 1 Recent calls, 2 Favorites, 3 Contacts), `TOUCH_ENABLED` and
@@ -244,12 +210,7 @@ separators). Fields are sanitized and limited to 31 UTF-8 bytes without splittin
 characters. Replies respect the watch inbox capacity and wait for ACK between
 packets. The watch stores only one page of each open list.
 
-Contacts have a 30-second cache. Recent calls are freshly queried, limited to
-100 entries. Calls resolve the current record by ID before using
-[`TelecomManager.placeCall`](https://developer.android.com/reference/android/telecom/TelecomManager#placeCall(android.net.Uri,%20android.os.Bundle)).
-Contacts, call history and dialed numbers are not sent to an external server.
-
-Public distribution needs a stable companion download URL in `package.json`,
-a private release signing key, and review of applicable store policies for
-Contacts/Phone/Call Log permissions. This companion does not replace Android's
-default phone app.
+The companion resolves each selected entry by ID before placing a call.
+Recent calls contain only numbers and timestamps for calls started through
+Phone Dialer. Contact data and recent calls are shared with your paired
+watch for the requested actions.

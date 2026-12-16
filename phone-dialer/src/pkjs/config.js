@@ -43,7 +43,8 @@ module.exports = [
       {
         type: 'text',
         defaultValue: 'Choose what appears first, second, third and fourth. ' +
-          'Picking an item that is already in another place swaps the two.'
+          'Picking an item that is already in another place swaps the two. ' +
+          'Recent calls shows the last 50 numbers dialed with Phone Dialer.'
       },
       {
         type: 'select',

@@ -703,7 +703,7 @@ static void inbox_received(DictionaryIterator *iterator, void *context) {
   } else if (result == RESULT_NOT_UNDERSTOOD) {
     snprintf(s_reply, sizeof(s_reply), "Sorry, I didn't get that. Say \"help\" for examples");
   } else if (result == RESULT_PERMISSION_REQUIRED) {
-    snprintf(s_reply, sizeof(s_reply), "Grant access on phone");
+    snprintf(s_reply, sizeof(s_reply), "Open Ark-Link");
   } else {
     snprintf(s_reply, sizeof(s_reply), "Could not do that");
   }

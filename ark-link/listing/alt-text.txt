@@ -1,0 +1,26 @@
+App icon
+A lime watch with the Ark-am A on a blue background.
+
+Feature graphic
+Ark-Link for Pebble watches, next to a digital watch showing 10:08.
+
+Phone 1
+Phone Dialer and Phone Sound Mode are on. Phone Voice Commands is off.
+
+Phone 2
+Phone Dialer has access to calls and contacts. Additional call controls are optional.
+
+Phone 3
+Phone Sound Mode uses Do Not Disturb access to switch the ringer.
+
+Phone 4
+Phone Voice Commands can match contacts. Calling and the watch link remain optional.
+
+Phone 5
+Three steps explain pairing, installing the watch apps and selecting access.
+
+Phone 6
+The dark home screen shows all three watch apps enabled.
+
+Phone 7
+Appearance settings with Dark selected alongside System and Light.
