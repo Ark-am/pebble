@@ -99,17 +99,8 @@ module.exports = [
         type: 'toggle',
         messageKey: 'SHINE',
         label: 'Shine',
-        description: 'Light glints across the hands and the hour marks as you turn ' +
-          'your wrist. Uses more battery while the watch is moving.',
-        defaultValue: false,
-        capabilities: ['COLOR']
-      },
-      {
-        type: 'toggle',
-        messageKey: 'RIM_GLINT',
-        label: 'Rim glint',
-        description: 'The edge of the screen catches the light as you turn your wrist, ' +
-          'like the rim of a watch glass. Uses more battery while the watch is moving.',
+        description: 'Light runs round the rim and catches the hour marks and the hands ' +
+          'as you turn your wrist. Uses more battery, mostly while the watch is moving.',
         defaultValue: false,
         capabilities: ['COLOR']
       },

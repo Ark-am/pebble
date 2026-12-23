@@ -652,8 +652,9 @@ function requestLocation() {
         locationStatus = "Location ready";
         locationFailed = false;
 
-        console.log("Location: " + userLatitude + ", " + userLongitude);
-        console.log(
+        // Debug builds only: release logs can be shared with support, and these would give away the location of the wearer.
+        debugLog("Location: " + userLatitude + ", " + userLongitude);
+        debugLog(
           "Magnetic declination: " + magneticDeclination.toFixed(2) +
           " at " + modelDate.toFixed(2)
         );

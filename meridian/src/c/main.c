@@ -95,8 +95,8 @@ typedef struct {
   // "Shine"), and the name's size, NAME_SMALL or NAME_LARGE.
   bool shine;
   uint8_t name_size;
-  // Added in version 6: light glints along the edge of the screen as the
-  // watch moves (see "Rim glint").
+  // Added in version 6 as a setting of its own, and part of shine since. It
+  // keeps its place here; load_saved_state() carries it over.
   bool rim_glint;
   // Added in version 7: whether the small lines between the hour ticks show.
   // It sits where version 6 had a padding byte (see settings_size()).
@@ -289,7 +289,6 @@ static void settings_set_defaults(Settings *settings) {
     .dial_name = DEFAULT_DIAL_NAME,
     .shine = false,
     .name_size = NAME_SMALL,
-    .rim_glint = false,
     .minute_ticks = true,
   };
 }
@@ -561,48 +560,57 @@ static void piece_end(GContext *ctx) {
 // ---------------------------------------------------------------------------
 // Shine
 //
-// While the watch moves, light seems to catch the face: each hand shows a lit
-// side and a shaded side like a polished hand, and the hour marks and the
-// centre sparkle as the light passes over them. The light is an unseen line
-// across the face that follows the tilt of the wrist (see "Motion" below);
-// the face is left as it was once the watch is still.
-//
-// Positions along the light are measured on the diagonal: every pixel at x
-// and y with x + y equal to s_light lies on the light's line.
+// While the watch moves, one light plays over the whole face. It falls from
+// some direction round the dial, which follows the tilt of the wrist (see
+// "Motion" below), and everything catches it from there: a streak runs round
+// the rim like the edge of a watch glass, with a fainter one opposite; the
+// hour mark it passes flares; and each hand shows a lit and a shaded side,
+// like polished metal. The light fades in as the watch moves and out once it
+// is still, leaving the face as it was.
 //
 // Colour watches only, since black and white watches have no lighter shades.
 
 #if defined(PBL_COLOR)
+#define LIGHT_FULL 256
+#define DEGREES(angle) (TRIG_MAX_ANGLE * (angle) / 360)
+
 #if PBL_DISPLAY_WIDTH >= 200
-  #define SPARKLE_ARM 7
+  #define SPARKLE_ARM 8
 #else
   #define SPARKLE_ARM 6
 #endif
-// Something sparkles when the light's line passes this close to it.
-#define SPARKLE_REACH 16
+// An hour mark flares while the light is within this angle of it. The marks
+// are 30 degrees apart, so one flares at a time.
+#define SPARKLE_SPAN DEGREES(13)
+// Half the length of the streak on the rim, in the strongest light, and how
+// finely it follows a rectangular edge.
+#define STREAK_HALF DEGREES(28)
+#define RIM_STEP DEGREES(4)
 
-static bool s_shine_visible;
-static int16_t s_light;
-// A colour moved a step lighter (step 1) or darker (step -1) in each channel.
-static uint8_t shifted_argb(uint8_t argb, int step) {
-  uint8_t out = 0xC0;
-  for (int shift = 0; shift <= 4; shift += 2) {
-    int channel = ((argb >> shift) & 3) + step;
-    channel = channel < 0 ? 0 : channel > 3 ? 3 : channel;
-    out |= channel << shift;
-  }
-  return out;
+// Where the light falls from, clockwise from the top of the screen, and how
+// strong it is, from 0 (none) to LIGHT_FULL.
+static int32_t s_light_angle;
+static int32_t s_light;
+
+// How squarely the light falls on something facing an angle: LIGHT_FULL when
+// it faces the light, 0 when it is side on, and negative when turned away.
+static int32_t light_on(int32_t facing) {
+  return cos_lookup(facing - s_light_angle) * s_light / TRIG_MAX_RATIO;
 }
 
-// A star of light, larger the nearer the light's line is: four long
-// rays and four short diagonal ones around a bright middle. The rays fade
-// from white to light grey at their tips.
-static void draw_sparkle(GContext *ctx, GPoint at) {
-  const int16_t distance = abs(at.x + at.y - s_light);
-  if (distance >= SPARKLE_REACH) {
-    return;
+// A colour moved some steps lighter, or darker when negative, in each channel.
+static GColor shaded(GColor colour, int step) {
+  uint8_t out = 0xC0;
+  for (int shift = 0; shift <= 4; shift += 2) {
+    const int channel = ((colour.argb >> shift) & 3) + step;
+    out |= (channel < 0 ? 0 : channel > 3 ? 3 : channel) << shift;
   }
-  const int16_t arm = 2 + SPARKLE_ARM * (SPARKLE_REACH - distance) / SPARKLE_REACH;
+  return (GColor) { .argb = out };
+}
+
+// A star of light: four long rays and four short diagonal ones around a
+// bright middle. The rays fade from white to light grey at their tips.
+static void draw_sparkle(GContext *ctx, GPoint at, int16_t arm) {
   const int16_t inner = arm / 2;
   const int16_t diagonal = arm / 3;
   graphics_context_set_stroke_width(ctx, 1);
@@ -620,122 +628,80 @@ static void draw_sparkle(GContext *ctx, GPoint at) {
   graphics_fill_rect(ctx, GRect(at.x - 1, at.y - 1, 3, 3), 0, GCornerNone);
 }
 
-// The hour marks catch the light where the light's line crosses them.
-// On the dark face each one sparkles, as does the centre. A white sparkle
-// would vanish on the light face and cut the black marks, so there the mark
-// itself washes out to light grey instead.
-static void draw_sparkles(GContext *ctx, GRect bounds, GPoint centre) {
+// The hour mark nearest the light flares as the light passes it. A white
+// sparkle would vanish on the light face and cut the black mark, so there
+// the mark itself washes out to grey instead.
+static void draw_lit_mark(GContext *ctx, GRect bounds, GPoint centre) {
   for (int hour = 0; hour < 12; hour++) {
     const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
+    const int32_t turn = (angle - s_light_angle) & (TRIG_MAX_ANGLE - 1);
+    const int32_t apart = turn > TRIG_MAX_ANGLE / 2 ? TRIG_MAX_ANGLE - turn : turn;
+    if (apart >= SPARKLE_SPAN) {
+      continue;
+    }
+    const int32_t flare = s_light * (SPARKLE_SPAN - apart) / SPARKLE_SPAN;
     const int32_t outer = edge_distance(bounds, angle);
-    const GPoint middle = ray_point(centre, angle, outer - HOUR_TICK_LENGTH / 2);
     if (!s_settings.light_theme) {
-      draw_sparkle(ctx, middle);
-    } else if (abs(middle.x + middle.y - s_light) < SPARKLE_REACH / 2) {
-      graphics_context_set_stroke_color(ctx, GColorLightGray);
+      draw_sparkle(ctx, ray_point(centre, angle, outer - HOUR_TICK_LENGTH / 2),
+                   2 + SPARKLE_ARM * flare / LIGHT_FULL);
+    } else if (flare > LIGHT_FULL / 4) {
+      graphics_context_set_stroke_color(ctx, flare > LIGHT_FULL * 5 / 8 ? GColorLightGray
+                                                                      : GColorDarkGray);
       graphics_context_set_stroke_width(ctx, HOUR_TICK_WIDTH);
       graphics_draw_line(ctx, ray_point(centre, angle, outer - HOUR_TICK_LENGTH),
                          ray_point(centre, angle, outer));
     }
   }
-  if (!s_settings.light_theme) {
-    draw_sparkle(ctx, centre);
-  }
 }
 
-// ---------------------------------------------------------------------------
-// Rim glint
-//
-// The edge of the screen catches the light like the rim of a watch crystal:
-// where the light's line meets the edge, a short streak shows, brightest in
-// the middle and fading to grey at its ends. As the wrist turns the streaks
-// slide along the edge. The same greys show on the light face, where the
-// white middle blends into the background.
-
-#if PBL_DISPLAY_WIDTH >= 200
-  #define GLINT_REACH 26
-#else
-  #define GLINT_REACH 20
-#endif
-
-// One layer of a streak: its half length along the edge and its thickness.
-typedef struct {
-  int16_t half;
-  int16_t width;
-} GlintLayer;
-
-static const GlintLayer GLINT_LAYERS[] = {
-  { GLINT_REACH, 3 }, { GLINT_REACH * 6 / 10, 3 }, { GLINT_REACH * 3 / 10, 2 },
-};
-
-// Each layer of the streak, from the outer grey to the white middle.
-static GColor glint_colour(int layer) {
-  return layer == 2 ? GColorWhite : layer == 1 ? GColorLightGray : GColorDarkGray;
-}
-
+// Fills the rim between two angles, inwards from the edge of the dial.
+static void fill_rim(GContext *ctx, GRect bounds, GPoint centre, int32_t from, int32_t to,
+                     int16_t width, GColor colour) {
 #if defined(PBL_ROUND)
-// The light's line meets the round edge at two points, either side of the
-// diagonal through the centre.
-static void draw_rim_glint(GContext *ctx, GRect bounds) {
-  const GPoint centre = grect_center_point(&bounds);
-  const int32_t radius = bounds.size.w / 2;
-  // How far the line lies from the centre, along the diagonal, in pixels.
-  const int32_t across = (s_light - centre.x - centre.y) * 707 / 1000;
-  if (abs(across) >= radius) {
-    return;
-  }
-  // The hits lie half a chord either side of the diagonal, at angles
-  // measured clockwise from 12 o'clock.
-  const int32_t chord = square_root(radius * radius - across * across);
-  int32_t hits[2];
-  for (int side = 0; side < 2; side++) {
-    const int32_t dx = (across + (side ? chord : -chord)) * 707 / 1000;
-    const int32_t dy = (across - (side ? chord : -chord)) * 707 / 1000;
-    hits[side] = atan2_lookup(dx, -dy);
-  }
-  for (int layer = 0; layer < (int)ARRAY_LENGTH(GLINT_LAYERS); layer++) {
-    const GlintLayer *l = &GLINT_LAYERS[layer];
-    const int32_t half = TRIG_MAX_ANGLE * l->half / (radius * 628 / 100);
-    graphics_context_set_fill_color(ctx, glint_colour(layer));
-    for (int side = 0; side < 2; side++) {
-      const int32_t at = hits[side];
-      graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, l->width, at - half, at + half);
-    }
-  }
-}
+  graphics_context_set_fill_color(ctx, colour);
+  graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, width, from, to);
 #else
-// The light's line meets the rectangular edge at up to four points: one on
-// each edge it crosses.
-static void draw_rim_glint(GContext *ctx, GRect bounds) {
-  const int16_t w = bounds.size.w;
-  const int16_t h = bounds.size.h;
-  const int16_t light = s_light;
-  // Where the line meets the top, left, bottom and right edges.
-  const GPoint hits[] = {
-    GPoint(light, 0), GPoint(0, light), GPoint(light - (h - 1), h - 1),
-    GPoint(w - 1, light - (w - 1)),
+  // Short lines follow the edge round its corners.
+  const int32_t out = EDGE_INSET - 1 - width / 2;
+  graphics_context_set_stroke_color(ctx, colour);
+  graphics_context_set_stroke_width(ctx, width);
+  GPoint last = ray_point(centre, from, edge_distance(bounds, from) + out);
+  for (int32_t angle = from; angle < to;) {
+    angle = angle + RIM_STEP < to ? angle + RIM_STEP : to;
+    const GPoint next = ray_point(centre, angle, edge_distance(bounds, angle) + out);
+    graphics_draw_line(ctx, last, next);
+    last = next;
+  }
+#endif
+}
+
+// A streak of light on the rim, thickest and brightest in the middle and
+// thinning to nothing at its ends.
+static void draw_streak(GContext *ctx, GRect bounds, GPoint centre, int32_t at, int32_t light) {
+  static const struct { uint8_t percent, width, dark_argb, light_argb; } LAYERS[] = {
+    { 100, 1, GColorDarkGrayARGB8, GColorLightGrayARGB8 },
+    { 82, 2, GColorDarkGrayARGB8, GColorLightGrayARGB8 },
+    { 62, 3, GColorLightGrayARGB8, GColorLightGrayARGB8 },
+    { 40, 4, GColorWhiteARGB8, GColorDarkGrayARGB8 },
   };
-  for (int layer = 0; layer < (int)ARRAY_LENGTH(GLINT_LAYERS); layer++) {
-    const GlintLayer *l = &GLINT_LAYERS[layer];
-    graphics_context_set_fill_color(ctx, glint_colour(layer));
-    for (int i = 0; i < (int)ARRAY_LENGTH(hits); i++) {
-      const GPoint p = hits[i];
-      if (p.x < 0 || p.x >= w || p.y < 0 || p.y >= h) {
-        continue;
-      }
-      if (i % 2 == 0) {
-        // Along the top or bottom.
-        graphics_fill_rect(ctx, GRect(p.x - l->half, i == 0 ? 0 : h - l->width,
-                                      l->half * 2, l->width), 0, GCornerNone);
-      } else {
-        // Along the left or right side.
-        graphics_fill_rect(ctx, GRect(i == 1 ? 0 : w - l->width, p.y - l->half,
-                                      l->width, l->half * 2), 0, GCornerNone);
-      }
+  // A faint light is dimmer as well as shorter: it leaves the brightest out.
+  const int layers = light > LIGHT_FULL * 5 / 8 ? 4 : light > LIGHT_FULL / 4 ? 3 : 2;
+  for (int i = 0; i < layers; i++) {
+    const int32_t half = STREAK_HALF * light / LIGHT_FULL * LAYERS[i].percent / 100;
+    if (half > 0) {
+      fill_rim(ctx, bounds, centre, at - half, at + half, LAYERS[i].width,
+               (GColor) { .argb = s_settings.light_theme ? LAYERS[i].light_argb
+                                                         : LAYERS[i].dark_argb });
     }
   }
 }
-#endif
+
+// Everything the light adds on top of the finished face.
+static void draw_shine(GContext *ctx, GRect bounds, GPoint centre) {
+  draw_streak(ctx, bounds, centre, s_light_angle, s_light);
+  draw_streak(ctx, bounds, centre, s_light_angle + TRIG_MAX_ANGLE / 2, s_light / 2);
+  draw_lit_mark(ctx, bounds, centre);
+}
 
 // One side of a polished hand: the spine from `back` to `tip`, and the outer
 // edge through `back_side` and `middle_side`. The outer edge is also stroked
@@ -754,29 +720,24 @@ static void draw_facet(GContext *ctx, GPoint back, GPoint back_side, GPoint midd
   graphics_draw_line(ctx, middle_side, tip);
 }
 
-// Draws a hand as two facets either side of its spine. The facet turned
-// towards the light is a shade lighter and the other a shade darker, so they
-// swap over as the light crosses the hand. A hand lying along the light is
-// lit evenly. `points` are the hand's outline from draw_hand().
-static void draw_facets(GContext *ctx, GPoint centre, int32_t angle, int16_t length,
-                        GPoint back, const GPoint points[5]) {
-  const int32_t side = angle + TRIG_MAX_ANGLE / 4;
-  // How squarely the first facet faces down the diagonal, towards larger x + y.
-  const int32_t facing = sin_lookup(side) - cos_lookup(side);
-  const GPoint middle = ray_point(centre, angle, length / 2);
-  const bool light_ahead = s_light > middle.x + middle.y;
-  const GColor base = s_palette.foreground;
-  GColor first = base;
-  GColor second = base;
-  if (abs(facing) > TRIG_MAX_RATIO / 4) {
-    const GColor lit = (GColor) { .argb = shifted_argb(base.argb, 1) };
-    const GColor shaded = (GColor) { .argb = shifted_argb(base.argb, -1) };
-    const bool first_lit = (facing > 0) == light_ahead;
-    first = first_lit ? lit : shaded;
-    second = first_lit ? shaded : lit;
+// How many steps lighter or darker a facet is drawn for the light on it.
+static int facet_step(int32_t light) {
+  const int32_t size = abs(light);
+  const int steps = size > LIGHT_FULL * 3 / 4 ? 2 : size > LIGHT_FULL / 4 ? 1 : 0;
+  return light < 0 ? -steps : steps;
+}
+
+// Shades a hand as two facets either side of its spine, by how squarely each
+// faces the light, so they swap over as the light goes round. A hand pointing
+// along the light is lit evenly and stays plain. `points` are the hand's
+// outline from draw_hand().
+static void draw_facets(GContext *ctx, int32_t angle, GPoint back, const GPoint points[5]) {
+  const int step = facet_step(light_on(angle + TRIG_MAX_ANGLE / 4));
+  if (step == 0) {
+    return;
   }
-  draw_facet(ctx, back, points[0], points[1], points[2], first);
-  draw_facet(ctx, back, points[4], points[3], points[2], second);
+  draw_facet(ctx, back, points[0], points[1], points[2], shaded(s_palette.foreground, step));
+  draw_facet(ctx, back, points[4], points[3], points[2], shaded(s_palette.foreground, -step));
 }
 #endif
 
@@ -937,19 +898,17 @@ static void draw_hand(GContext *ctx, GPoint centre, int32_t angle,
   graphics_context_set_stroke_color(ctx, s_palette.background);
   graphics_context_set_stroke_width(ctx, 4);
   gpath_draw_outline(ctx, hand);
-#if defined(PBL_COLOR)
-  if (s_shine_visible && s_settings.shine) {
-    gpath_destroy(hand);
-    draw_facets(ctx, centre, angle, length, back, points);
-    return;
-  }
-#endif
   graphics_context_set_fill_color(ctx, s_palette.foreground);
   gpath_draw_filled(ctx, hand);
   graphics_context_set_stroke_color(ctx, s_palette.foreground);
   graphics_context_set_stroke_width(ctx, 2);
   gpath_draw_outline(ctx, hand);
   gpath_destroy(hand);
+#if defined(PBL_COLOR)
+  if (s_light) {
+    draw_facets(ctx, angle, back, points);
+  }
+#endif
 }
 
 // Hour numbers sit just inside the ticks. A number is left out where a
@@ -1171,12 +1130,8 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   graphics_fill_circle(ctx, centre, 2);
 
 #if defined(PBL_COLOR)
-  // Sparkles and the rim glint go over everything.
-  if (s_shine_visible && s_settings.shine) {
-    draw_sparkles(ctx, bounds, centre);
-  }
-  if (s_shine_visible && s_settings.rim_glint) {
-    draw_rim_glint(ctx, layer_get_bounds(layer));
+  if (s_light) {
+    draw_shine(ctx, bounds, centre);
   }
 #endif
 }
@@ -1212,24 +1167,32 @@ static void subscribe_ticks(void) {
 // Motion
 //
 // With the shine turned on, the accelerometer is read ten times a second and
-// checked once a second, which costs little. Moving the watch while its face
+// checked twice a second, which costs little. Moving the watch while its face
 // is turned up switches to quick updates so the light can follow the wrist;
-// a few still seconds, or turning the face away, switch back and clear it.
+// after a few still seconds the light fades and the slow checks resume.
+// Turning the face away ends it at once.
 //
 // Readings follow the pull of gravity, in thousandths of g: lowering 3
 // o'clock makes x positive, lowering 12 o'clock makes y positive, and the
 // watch lying face up reads a z of about -1000.
 
 #if defined(PBL_COLOR)
-#define SHINE_IDLE_SAMPLES 10     // per update at 10 a second: once a second
+#define SHINE_IDLE_SAMPLES 5      // per update at 10 a second: twice a second
 #define SHINE_MOVING_SAMPLES 3    // per update at 25 a second: about 8 a second
 #define SHINE_START_MG 80         // a movement this large starts the shine
 #define SHINE_STILL_MG 40         // drifting less than this counts as still
-#define SHINE_STILL_UPDATES 25    // about 3 seconds still clears the shine
+#define SHINE_STILL_UPDATES 25    // about 3 seconds still fades the shine
 #define SHINE_FACE_UP_MG -400     // z below this: the face is turned upwards
-#define SHINE_TILT_MG 400         // tilt that takes the light off the screen
-#define SHINE_SETTLE 40           // how slowly the resting tilt catches up
-#define SHINE_REDRAW_PIXELS 2     // light movement worth redrawing for
+#define SHINE_TILT_MG 250         // the furthest the tilt counts from its rest
+#define SHINE_SETTLE 20           // how slowly the resting tilt catches up
+#define SHINE_FADE (LIGHT_FULL / 5) // change in strength per update
+#define SHINE_REDRAW_ANGLE DEGREES(2) // light movement worth redrawing for
+// Where the light falls from with the wrist at rest: a lamp above and a
+// little to the left. Tilting the watch moves it from there. Nearer than
+// SHINE_NEAR_MG to straight overhead, no side is lit and the light weakens.
+#define SHINE_LAMP_X -60
+#define SHINE_LAMP_Y 130
+#define SHINE_NEAR_MG 110
 
 static bool s_shine_subscribed;
 static bool s_shine_moving;
@@ -1242,7 +1205,9 @@ static int32_t s_still_x, s_still_y;
 // sits in the middle at the settled tilt and moves as the wrist turns from it.
 static int32_t s_tilt_x, s_tilt_y;
 static int32_t s_rest_x, s_rest_y;
-static int32_t s_shine_tilt;
+// The smoothed direction of the light, and how far it has faded in.
+static int32_t s_lamp_x, s_lamp_y;
+static int32_t s_glow;
 
 static void apply_shine_sampling(void *context) {
   if (!s_shine_subscribed) {
@@ -1253,28 +1218,50 @@ static void apply_shine_sampling(void *context) {
                                                       : SHINE_IDLE_SAMPLES);
 }
 
+static void clear_light(void) {
+  s_glow = 0;
+  if (s_light) {
+    s_light = 0;
+    layer_mark_dirty(s_canvas);
+  }
+}
+
 static void shine_set_moving(bool moving) {
   s_shine_moving = moving;
   s_still_updates = 0;
   // Changing the accelerometer's rate from inside its own handler crashes the
   // app, so the change waits until the handler has returned.
   app_timer_register(0, apply_shine_sampling, NULL);
-  if (!moving && s_shine_visible) {
-    s_shine_visible = false;
-    layer_mark_dirty(s_canvas);
+  if (!moving) {
+    clear_light();
   }
 }
 
-// Where the light's line sits for the current tilt. Tilting the watch
-// moves the light towards the lower side, like light running downhill, from
-// one corner off the screen to the opposite one.
-static int16_t light_for_tilt(void) {
-  const GRect bounds = layer_get_bounds(s_canvas);
-  const int32_t middle = (bounds.size.w + bounds.size.h) / 2;
-  const int32_t travel = middle + SPARKLE_REACH;
-  int32_t tilt = s_shine_tilt;
-  tilt = tilt < -SHINE_TILT_MG ? -SHINE_TILT_MG : tilt > SHINE_TILT_MG ? SHINE_TILT_MG : tilt;
-  return middle + tilt * travel / SHINE_TILT_MG;
+// Moves a resting tilt towards the current one. It never trails by more than
+// SHINE_TILT_MG, so after a large movement, such as raising the wrist, the
+// light still answers straight away.
+static int32_t settle(int32_t rest, int32_t tilt) {
+  rest += (tilt - rest) / SHINE_SETTLE;
+  return rest < tilt - SHINE_TILT_MG ? tilt - SHINE_TILT_MG
+    : rest > tilt + SHINE_TILT_MG ? tilt + SHINE_TILT_MG : rest;
+}
+
+// Points the light for the current tilt and redraws if it looks different.
+// The light gathers on the side of the watch that is raised, as a highlight
+// does on a domed glass. Halving the change each update smooths a shaky hand.
+static void move_light(void) {
+  s_lamp_x += (SHINE_LAMP_X - (s_tilt_x - s_rest_x) - s_lamp_x) / 2;
+  s_lamp_y += (SHINE_LAMP_Y - (s_tilt_y - s_rest_y) - s_lamp_y) / 2;
+  const int32_t reach = square_root(s_lamp_x * s_lamp_x + s_lamp_y * s_lamp_y);
+  const int32_t light = reach < SHINE_NEAR_MG ? s_glow * reach / SHINE_NEAR_MG : s_glow;
+  const int32_t angle = atan2_lookup(s_lamp_x, s_lamp_y);
+  const int32_t turn = (angle - s_light_angle) & (TRIG_MAX_ANGLE - 1);
+  if (abs(light - s_light) >= LIGHT_FULL / 16
+      || (turn >= SHINE_REDRAW_ANGLE && turn <= TRIG_MAX_ANGLE - SHINE_REDRAW_ANGLE)) {
+    s_light = light;
+    s_light_angle = angle;
+    layer_mark_dirty(s_canvas);
+  }
 }
 
 static void shine_accel_handler(AccelData *data, uint32_t count) {
@@ -1314,7 +1301,8 @@ static void shine_accel_handler(AccelData *data, uint32_t count) {
     shine_set_moving(true);
     s_still_x = x;
     s_still_y = y;
-    s_shine_tilt = (x - s_rest_x) - (y - s_rest_y);
+    s_lamp_x = SHINE_LAMP_X;
+    s_lamp_y = SHINE_LAMP_Y;
   } else {
     if (abs(x - s_still_x) + abs(y - s_still_y) < SHINE_STILL_MG) {
       s_still_updates++;
@@ -1323,7 +1311,10 @@ static void shine_accel_handler(AccelData *data, uint32_t count) {
       s_still_x = x;
       s_still_y = y;
     }
-    if (s_still_updates >= SHINE_STILL_UPDATES || !face_up) {
+    // The light fades in while the watch moves and out once it has been still.
+    s_glow += s_still_updates < SHINE_STILL_UPDATES ? SHINE_FADE : -SHINE_FADE;
+    s_glow = s_glow > LIGHT_FULL ? LIGHT_FULL : s_glow;
+    if (s_glow <= 0 || !face_up) {
       shine_set_moving(false);
       s_tilt_x = s_rest_x = x;
       s_tilt_y = s_rest_y = y;
@@ -1332,34 +1323,21 @@ static void shine_accel_handler(AccelData *data, uint32_t count) {
   }
   s_tilt_x = x;
   s_tilt_y = y;
-  s_rest_x += (x - s_rest_x) / SHINE_SETTLE;
-  s_rest_y += (y - s_rest_y) / SHINE_SETTLE;
-  // Screen x runs with the accelerometer's x and screen y against its y, so
-  // the downhill direction along the diagonal is x - y. Halving the change
-  // each update smooths out a shaky hand.
-  s_shine_tilt += ((x - s_rest_x) - (y - s_rest_y) - s_shine_tilt) / 2;
-
-  const int16_t light = light_for_tilt();
-  if (!s_shine_visible || abs(light - s_light) >= SHINE_REDRAW_PIXELS) {
-    s_light = light;
-    s_shine_visible = true;
-    layer_mark_dirty(s_canvas);
-  }
+  s_rest_x = settle(s_rest_x, x);
+  s_rest_y = settle(s_rest_y, y);
+  move_light();
 }
 
-// Reads the accelerometer only while the shine or the rim glint is turned on.
+// Reads the accelerometer only while the shine is turned on.
 static void update_shine_subscription(void) {
-  const bool wanted = s_settings.shine || s_settings.rim_glint;
+  const bool wanted = s_settings.shine;
   if (wanted == s_shine_subscribed) {
     return;
   }
   s_shine_subscribed = wanted;
   s_have_tilt = false;
   s_shine_moving = false;
-  if (s_shine_visible) {
-    s_shine_visible = false;
-    layer_mark_dirty(s_canvas);
-  }
+  clear_light();
   if (s_shine_subscribed) {
     accel_data_service_subscribe(SHINE_IDLE_SAMPLES, shine_accel_handler);
     accel_service_set_sampling_rate(ACCEL_SAMPLING_10HZ);
@@ -1440,10 +1418,6 @@ static bool read_settings(DictionaryIterator *iterator) {
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_SHINE))) {
     s_settings.shine = tuple_int(tuple) != 0;
-    changed = true;
-  }
-  if ((tuple = dict_find(iterator, MESSAGE_KEY_RIM_GLINT))) {
-    s_settings.rim_glint = tuple_int(tuple) != 0;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_DISCONNECT_VIBE))) {
@@ -1532,6 +1506,10 @@ static void load_saved_state(void) {
       if (saved.version < 7) {
         // Version 6 saved padding where this now sits.
         s_settings.minute_ticks = true;
+      }
+      if (s_settings.rim_glint) {
+        s_settings.shine = true;
+        s_settings.rim_glint = false;
       }
       s_settings.version = SETTINGS_VERSION;
     }

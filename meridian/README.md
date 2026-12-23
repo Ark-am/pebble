@@ -77,34 +77,31 @@ code's path to the text.
 
 ## Shine
 
-Turn on **Shine** in the settings and light seems to catch the face as the
-wrist turns. Each hand shows a lit side and a shaded side, which swap over
-as the light moves across it towards whichever side of the watch is lower,
-and the hour marks and the centre sparkle as it passes them. On the light
-background the hour marks turn light grey instead of sparkling. Once the
-watch has been still for about three seconds, or is turned away from face
-up, the face looks exactly as it does with Shine off.
+Turn on **Shine** in the settings and light seems to catch the whole face as
+the wrist turns. One light moves round the dial, towards whichever side of
+the watch is raised, like the highlight on a domed glass:
 
-While the watch is still, the face reads the accelerometer once a second.
+- a streak runs round the rim, thickest and brightest in the middle, with a
+  fainter one opposite
+- the hour mark it passes sparkles, or turns grey on the light background
+- each hand shows a lit side and a shaded side, which swap over as the light
+  goes round
+
+The light fades in as the watch moves and out after about three still
+seconds. Turned away from face up, the face goes back to plain at once.
+
+While the watch is still, the face checks the accelerometer twice a second.
 Movement switches it to about eight updates a second until the watch is
 still again, so Shine mostly costs battery while the wrist is moving with
 the face turned up. It is off by default, and only colour watches have it;
 the setting is hidden on black and white ones.
 
-How readily the shine starts, how far the light moves for a given tilt and how soon
-it clears are set by the `SHINE_*` constants in the "Motion" section of
-`src/c/main.c`.
+Shine used to be two settings, Shine and Rim glint. Whoever had either one on
+now has Shine on.
 
-## Rim glint
-
-Turn on **Rim glint** and the edge of the screen catches the light like the
-rim of a watch glass: short streaks, white in the middle and fading to grey,
-slide along the edge as the wrist turns, and arcs slide round the rim on
-round watches. It follows the same unseen light as Shine and can be on
-with it or alone, with the same battery use and the same three still
-seconds before it clears. It is off by default and on colour watches only.
-The streaks' length is set by `GLINT_REACH` in the "Rim glint" section of
-`src/c/main.c`.
+How readily the shine starts, how far the light moves for a given tilt and how
+soon it fades are set by the `SHINE_*` constants in the "Motion" section of
+`src/c/main.c`; the streak's length is `STREAK_HALF` in the "Shine" section.
 
 ## Build
 

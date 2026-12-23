@@ -8,6 +8,16 @@ var clayConfig = require('./config');
 // Clay shows the settings page and sends the chosen values to the watch.
 new Clay(clayConfig);
 
+function mergeRimGlint() {
+  var settings = savedSettings();
+  if ('RIM_GLINT' in settings) {
+    settings.SHINE = !!(settings.SHINE || settings.RIM_GLINT);
+    delete settings.RIM_GLINT;
+    localStorage.setItem('clay-settings', JSON.stringify(settings));
+  }
+}
+mergeRimGlint();
+
 var LOCATION_OPTIONS = { timeout: 15000, maximumAge: 10 * 60 * 1000 };
 
 // WMO weather interpretation codes, as used by Open-Meteo.
