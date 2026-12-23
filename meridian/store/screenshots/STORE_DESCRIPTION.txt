@@ -6,6 +6,7 @@ Features:
 - Tap the watch to cycle through steps, distance, active calories, active minutes, sleep, and heart rate where supported
 - Optional phone disconnect vibrations respect Quiet Time.
 - Put your own name on the dial below 12 o'clock (PEBBLE by default) in a small or large size, or leave it empty.
+- Pick from five styles of hour and minute hands: Tapered, Dauphine, Leaf, Baton and Breguet.
 - Choose a light or dark background, accent colours on colour watches, and separate fonts for the hour numbers and information/widgets.
 - Show or hide hour numbers and the minute lines, add an optional second hand (uses more battery), and rotate the dial to suit how you wear your watch (only works correctly on Pebble Round 2).
 - Turn on Shine and light runs round the rim, sparkles on the hour marks and catches the hands as you turn your wrist (colour watches; uses more battery, mostly while the watch is moving).

@@ -46,6 +46,25 @@ which needs no account or API key. The watch requests an update every 30
 minutes and keeps the last reading if the phone is unavailable. When no
 position shows the weather, the phone does not ask for the location at all.
 
+## Hands
+
+**Hour and minute hands** in the settings chooses their shape:
+
+| Style | Shape |
+| --- | --- |
+| Tapered (default) | slim points, widest at the centre |
+| Dauphine | long kites with a light side and a dark side |
+| Leaf | fine stems that swell into a slender leaf |
+| Baton | straight bars with an inlay down the outer half |
+| Breguet | fine needles, each with an open ring near the tip |
+
+On black and white watches the dark side of the Dauphine hands is left open.
+On the smaller screens only the Baton's hour hand is wide enough for the inlay.
+
+Each shape is a short list of points in `hand_side()` in `src/c/main.c`.
+Drawing the hands uses most of the watch's small app stack. Chalk runs out
+first and shows "not responding", so test any change to them there.
+
 ## Font styles
 
 Two settings choose the fonts: **Number font** (the hour numbers) and
@@ -85,7 +104,7 @@ the watch is raised, like the highlight on a domed glass:
   fainter one opposite
 - the hour mark it passes sparkles, or turns grey on the light background
 - each hand shows a lit side and a shaded side, which swap over as the light
-  goes round
+  goes round; the fine Breguet hands brighten and dim as a whole
 
 The light fades in as the watch moves and out after about three still
 seconds. Turned away from face up, the face goes back to plain at once.

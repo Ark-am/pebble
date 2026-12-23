@@ -75,6 +75,19 @@ module.exports = [
         options: FONT_OPTIONS
       },
       {
+        type: 'select',
+        messageKey: 'HAND_STYLE',
+        label: 'Hour and minute hands',
+        defaultValue: '0',
+        options: [
+          { label: 'Tapered: slim points from the centre', value: '0' },
+          { label: 'Dauphine: faceted, half light and half dark', value: '1' },
+          { label: 'Leaf: slender curves that swell in the middle', value: '2' },
+          { label: 'Baton: slim straight bars with an inlay', value: '3' },
+          { label: 'Breguet: fine needles with an open ring', value: '4' }
+        ]
+      },
+      {
         type: 'toggle',
         messageKey: 'HOUR_NUMBERS',
         label: 'Show hour numbers',

@@ -70,11 +70,17 @@ typedef enum {
 // Slot positions, clockwise from 12 o'clock.
 enum { POSITION_TOP, POSITION_RIGHT, POSITION_BOTTOM, POSITION_LEFT, POSITION_COUNT };
 
+// Keeps a function's variables off the stack until it is called.
+#define NOINLINE __attribute__((noinline))
+
 // Sizes for the name on the dial: the information's label or value size.
 enum { NAME_SMALL, NAME_LARGE };
 
+// The shapes of the hour and minute hands; values match src/pkjs/config.js.
+enum { HANDS_TAPERED, HANDS_DAUPHINE, HANDS_LEAF, HANDS_BATON, HANDS_BREGUET, HANDS_COUNT };
+
 // Saved with persist_write_data, so only append fields and bump the version.
-#define SETTINGS_VERSION 7
+#define SETTINGS_VERSION 8
 typedef struct {
   uint8_t version;
   bool light_theme;
@@ -101,6 +107,8 @@ typedef struct {
   // Added in version 7: whether the small lines between the hour ticks show.
   // It sits where version 6 had a padding byte (see settings_size()).
   bool minute_ticks;
+  // Added in version 8: the shape of the hands, HANDS_TAPERED and so on.
+  uint8_t hand_style;
 } Settings;
 
 // How much of the settings each version saved, so older settings carry over
@@ -115,6 +123,7 @@ static int settings_size(uint8_t version) {
     // Version 6 ended in a byte of padding after rim_glint, to keep the size
     // a multiple of rotation's 2 bytes.
     case 6: return (offsetof(Settings, minute_ticks) + 1) & ~1;
+    case 7: return offsetof(Settings, hand_style);
     case SETTINGS_VERSION: return sizeof(Settings);
     default: return -1;
   }
@@ -290,6 +299,7 @@ static void settings_set_defaults(Settings *settings) {
     .shine = false,
     .name_size = NAME_SMALL,
     .minute_ticks = true,
+    .hand_style = HANDS_TAPERED,
   };
 }
 
@@ -534,7 +544,7 @@ static void blend_piece(GBitmap *screen, const Piece *piece, int32_t angle, uint
   }
 }
 
-static void draw_pieces(GContext *ctx) {
+static NOINLINE void draw_pieces(GContext *ctx) {
   GBitmap *screen = graphics_capture_frame_buffer(ctx);
   const int32_t angle = TRIG_MAX_ANGLE * s_settings.rotation / 360;
   for (int i = 0; i < s_piece_count; i++) {
@@ -697,48 +707,12 @@ static void draw_streak(GContext *ctx, GRect bounds, GPoint centre, int32_t at, 
 }
 
 // Everything the light adds on top of the finished face.
-static void draw_shine(GContext *ctx, GRect bounds, GPoint centre) {
+static NOINLINE void draw_shine(GContext *ctx, GRect bounds, GPoint centre) {
   draw_streak(ctx, bounds, centre, s_light_angle, s_light);
   draw_streak(ctx, bounds, centre, s_light_angle + TRIG_MAX_ANGLE / 2, s_light / 2);
   draw_lit_mark(ctx, bounds, centre);
 }
 
-// One side of a polished hand: the spine from `back` to `tip`, and the outer
-// edge through `back_side` and `middle_side`. The outer edge is also stroked
-// so the narrow tip fills in.
-static void draw_facet(GContext *ctx, GPoint back, GPoint back_side, GPoint middle_side,
-                       GPoint tip, GColor colour) {
-  GPoint points[] = { back, back_side, middle_side, tip };
-  GPathInfo info = { .num_points = ARRAY_LENGTH(points), .points = points };
-  GPath *facet = gpath_create(&info);
-  graphics_context_set_fill_color(ctx, colour);
-  gpath_draw_filled(ctx, facet);
-  gpath_destroy(facet);
-  graphics_context_set_stroke_color(ctx, colour);
-  graphics_context_set_stroke_width(ctx, 2);
-  graphics_draw_line(ctx, back_side, middle_side);
-  graphics_draw_line(ctx, middle_side, tip);
-}
-
-// How many steps lighter or darker a facet is drawn for the light on it.
-static int facet_step(int32_t light) {
-  const int32_t size = abs(light);
-  const int steps = size > LIGHT_FULL * 3 / 4 ? 2 : size > LIGHT_FULL / 4 ? 1 : 0;
-  return light < 0 ? -steps : steps;
-}
-
-// Shades a hand as two facets either side of its spine, by how squarely each
-// faces the light, so they swap over as the light goes round. A hand pointing
-// along the light is lit evenly and stays plain. `points` are the hand's
-// outline from draw_hand().
-static void draw_facets(GContext *ctx, int32_t angle, GPoint back, const GPoint points[5]) {
-  const int step = facet_step(light_on(angle + TRIG_MAX_ANGLE / 4));
-  if (step == 0) {
-    return;
-  }
-  draw_facet(ctx, back, points[0], points[1], points[2], shaded(s_palette.foreground, step));
-  draw_facet(ctx, back, points[4], points[3], points[2], shaded(s_palette.foreground, -step));
-}
 #endif
 
 // ---------------------------------------------------------------------------
@@ -875,45 +849,225 @@ static void draw_status_icons(GContext *ctx, GPoint centre) {
   }
 }
 
-// A hand that is widest at the centre and tapers to a point at its tip, so it
-// covers little of the information it passes over. A short tail balances it
-// on the other side of the centre.
-static void draw_hand(GContext *ctx, GPoint centre, int32_t angle,
-                      int16_t length, int16_t width, int16_t tail) {
-  const int32_t side = angle + TRIG_MAX_ANGLE / 4;
-  const GPoint back = ray_point(centre, angle + TRIG_MAX_ANGLE / 2, tail);
+// ---------------------------------------------------------------------------
+// Hands
+//
+// Every hand is the same on both sides of its spine, so a style is only the
+// outline of one side: points from the tail to the tip, each so far along the
+// hand from the centre and so far out from the spine. A short tail balances
+// the hand on the other side of the centre.
+//
+// Drawing these outlines takes most of the watch's 2 KB app stack, above all
+// on Chalk, so the points are static and NOINLINE keeps other code's
+// variables off the stack while the hands are drawn.
+
+#define MAX_SIDE 7
+
+typedef struct {
+  int16_t along;
+  int16_t across;
+} SidePoint;
+
+// Writes one side of the chosen hands and returns how many points it has. The
+// outline is drawn a pixel wide around these, so a hand comes out two pixels
+// wider than twice `across`.
+static int hand_side(SidePoint side[MAX_SIDE], int16_t length, int16_t width, int16_t tail) {
   const int16_t half = width / 2;
-  GPoint points[] = {
-    ray_point(back, side, half / 2),
-    ray_point(centre, side, half),
-    ray_point(centre, angle, length),
-    ray_point(centre, side + TRIG_MAX_ANGLE / 2, half),
-    ray_point(back, side + TRIG_MAX_ANGLE / 2, half / 2),
-  };
-  GPathInfo info = { .num_points = ARRAY_LENGTH(points), .points = points };
+  int count = 0;
+#define SIDE(a, b) side[count++] = (SidePoint) { (a), (b) }
+  switch (s_settings.hand_style) {
+    case HANDS_DAUPHINE:
+      // A long kite, broadest a little way out.
+      SIDE(-tail - 2, 0);
+      SIDE(length * 20 / 100, half + 1);
+      SIDE(length, 0);
+      break;
+    case HANDS_LEAF:
+      // A fine stem that swells into a long leaf and closes to a point.
+      SIDE(-tail, 0);
+      SIDE(length * 10 / 100, 0);
+      SIDE(length * 26 / 100, half * 2 / 3);
+      SIDE(length * 38 / 100, half);
+      SIDE(length * 52 / 100, half);
+      SIDE(length * 72 / 100, half / 2);
+      SIDE(length, 0);
+      break;
+    case HANDS_BATON:
+      // A slim bar with its corners just taken off, and no tail.
+      SIDE(0, half - 1);
+      SIDE(length - half, half - 1);
+      SIDE(length - 1, half - 2);
+      break;
+    case HANDS_BREGUET:
+      // A fine needle; draw_hand() adds its ring.
+      SIDE(-tail, 0);
+      SIDE(0, 1);
+      SIDE(length * 45 / 100, 0);
+      SIDE(length, 0);
+      break;
+    default:
+      // Widest at the centre and tapering to its tip, so it covers little of
+      // the information it passes over.
+      SIDE(-tail, half / 2);
+      SIDE(0, half);
+      SIDE(length, 0);
+      break;
+  }
+#undef SIDE
+  return count;
+}
+
+// A point on a hand, so far along it and out from its spine. Positive is the
+// clockwise side.
+static GPoint hand_point(GPoint centre, int32_t angle, int16_t along, int16_t across) {
+  if (s_settings.hand_style == HANDS_TAPERED) {
+    return ray_point(ray_point(centre, angle, along), angle + TRIG_MAX_ANGLE / 4, across);
+  }
+  // Rounded to the nearest pixel, which keeps the two sides of the finer
+  // shapes even.
+  const int32_t sin = sin_lookup(angle);
+  const int32_t cos = cos_lookup(angle);
+  const int32_t x = sin * along + cos * across;
+  const int32_t y = sin * across - cos * along;
+  const int32_t half = TRIG_MAX_RATIO / 2;
+  return GPoint(centre.x + (x + (x < 0 ? -half : half)) / TRIG_MAX_RATIO,
+                centre.y + (y + (y < 0 ? -half : half)) / TRIG_MAX_RATIO);
+}
+
+// Fills one side of a hand, from its spine out. With `edge`, the outline on
+// that side is drawn in the colour too, which fills in a narrow tip.
+static NOINLINE void draw_facet(GContext *ctx, GPoint centre, int32_t angle, const SidePoint *side,
+                                int count, int turn, GColor colour, bool edge) {
+  static GPoint points[MAX_SIDE + 2];
+  points[0] = hand_point(centre, angle, side[0].along, 0);
+  for (int i = 0; i < count; i++) {
+    points[i + 1] = hand_point(centre, angle, side[i].along, side[i].across * turn);
+  }
+  points[count + 1] = hand_point(centre, angle, side[count - 1].along, 0);
+  GPathInfo info = { .num_points = count + 2, .points = points };
+  GPath *facet = gpath_create(&info);
+  graphics_context_set_fill_color(ctx, colour);
+  gpath_draw_filled(ctx, facet);
+  gpath_destroy(facet);
+  if (edge) {
+    graphics_context_set_stroke_color(ctx, colour);
+    graphics_context_set_stroke_width(ctx, 2);
+    for (int i = 1; i < count; i++) {
+      graphics_draw_line(ctx, points[i], points[i + 1]);
+    }
+  }
+}
+
+#if defined(PBL_COLOR)
+// How many steps lighter something is drawn for the light on it, or darker
+// when it is negative.
+static int light_steps(int32_t light) {
+  const int32_t size = abs(light);
+  const int steps = size > LIGHT_FULL * 3 / 4 ? 2 : size > LIGHT_FULL / 4 ? 1 : 0;
+  return light < 0 ? -steps : steps;
+}
+#endif
+
+// How many steps lighter the clockwise side of a hand is than its plain
+// colour; the other side is as many darker. The light of the shine sets it by
+// how squarely the side faces it, and a hand pointing along the light is lit
+// evenly. Dauphine hands always show their two sides: without the shine they
+// are lit from the upper left.
+static int facet_step(int32_t angle) {
+  const int32_t facing = angle + TRIG_MAX_ANGLE / 4;
+  int step = 0;
+#if defined(PBL_COLOR)
+  step = light_steps(light_on(facing));
+#endif
+  if (step == 0 && s_settings.hand_style == HANDS_DAUPHINE) {
+    int32_t light = cos_lookup(facing + TRIG_MAX_ANGLE / 8);
+#if defined(PBL_COLOR)
+    light = s_light ? light_on(facing) : light;
+#endif
+    step = light < 0 ? -1 : 1;
+  }
+  return step;
+}
+
+static NOINLINE void draw_hand(GContext *ctx, GPoint centre, int32_t angle,
+                               int16_t length, int16_t width, int16_t tail) {
+  static SidePoint side[MAX_SIDE];
+  const int count = hand_side(side, length, width, tail);
+  // Out along one side and back along the other. A point on the spine is
+  // shared by both.
+  static GPoint points[MAX_SIDE * 2];
+  int total = 0;
+  for (int i = 0; i < count; i++) {
+    points[total++] = hand_point(centre, angle, side[i].along, side[i].across);
+  }
+  for (int i = count - 1; i >= 0; i--) {
+    if (side[i].across) {
+      points[total++] = hand_point(centre, angle, side[i].along, -side[i].across);
+    }
+  }
+  GPathInfo info = { .num_points = total, .points = points };
   GPath *hand = gpath_create(&info);
+
+  // The open ring of a Breguet hand.
+  const bool ringed = s_settings.hand_style == HANDS_BREGUET;
+  const int16_t radius = width / 2 + 2;
+  const GPoint ring = hand_point(centre, angle, length * 66 / 100, 0);
+  GColor colour = s_palette.foreground;
+#if defined(PBL_COLOR)
+  if (ringed) {
+    // Too fine to show two sides, so it glows as a whole when the light
+    // falls across it and dims when it points along the light.
+    colour = shaded(colour, light_steps(2 * abs(light_on(angle + TRIG_MAX_ANGLE / 4)) - s_light));
+  }
+#endif
+
   // A thin dark border keeps the hands legible where they cross text. The
   // outline in the hand's colour fills the narrow tip, which a fill alone
   // leaves gaps in.
   graphics_context_set_stroke_color(ctx, s_palette.background);
   graphics_context_set_stroke_width(ctx, 4);
   gpath_draw_outline(ctx, hand);
-  graphics_context_set_fill_color(ctx, s_palette.foreground);
+  if (ringed) {
+    graphics_context_set_fill_color(ctx, s_palette.background);
+    graphics_fill_circle(ctx, ring, radius + 1);
+  }
+  graphics_context_set_fill_color(ctx, colour);
   gpath_draw_filled(ctx, hand);
-  graphics_context_set_stroke_color(ctx, s_palette.foreground);
+  graphics_context_set_stroke_color(ctx, colour);
   graphics_context_set_stroke_width(ctx, 2);
   gpath_draw_outline(ctx, hand);
   gpath_destroy(hand);
+
+  const int step = ringed ? 0 : facet_step(angle);
+  if (step) {
 #if defined(PBL_COLOR)
-  if (s_light) {
-    draw_facets(ctx, angle, back, points);
-  }
+    draw_facet(ctx, centre, angle, side, count, 1, shaded(s_palette.foreground, step), true);
+    draw_facet(ctx, centre, angle, side, count, -1, shaded(s_palette.foreground, -step), true);
+#else
+    // Without greys, the side in shade is left open inside its outline.
+    draw_facet(ctx, centre, angle, side, count, step > 0 ? -1 : 1, s_palette.background, false);
 #endif
+  }
+
+  // The baton's inlay, where the hand is wide enough for one.
+  const int16_t inlay = width / 2 - 1;
+  if (ringed) {
+    graphics_context_set_fill_color(ctx, colour);
+    graphics_fill_circle(ctx, ring, radius);
+    graphics_context_set_fill_color(ctx, s_palette.background);
+    graphics_fill_circle(ctx, ring, radius - 2);
+  } else if (s_settings.hand_style == HANDS_BATON && inlay > 1) {
+    // Down the outer half, like a watch's luminous strip.
+    graphics_context_set_stroke_color(ctx, s_palette.background);
+    graphics_context_set_stroke_width(ctx, inlay);
+    graphics_draw_line(ctx, hand_point(centre, angle, length * 45 / 100, 0),
+                       hand_point(centre, angle, length - width / 2 - 2, 0));
+  }
 }
 
 // Hour numbers sit just inside the ticks. A number is left out where a
 // complication occupies its position, so they never overlap.
-static void draw_hour_numbers(GContext *ctx, GRect bounds, GPoint centre) {
+static NOINLINE void draw_hour_numbers(GContext *ctx, GRect bounds, GPoint centre) {
   static const int8_t slot_for_hour[12] = {
     POSITION_TOP, -1, -1, POSITION_RIGHT, -1, -1,
     POSITION_BOTTOM, -1, -1, POSITION_LEFT, -1, -1,
@@ -1406,6 +1560,11 @@ static bool read_settings(DictionaryIterator *iterator) {
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_MINUTE_TICKS))) {
     s_settings.minute_ticks = tuple_int(tuple) != 0;
+    changed = true;
+  }
+  if ((tuple = dict_find(iterator, MESSAGE_KEY_HAND_STYLE))) {
+    const int32_t style = tuple_int(tuple);
+    s_settings.hand_style = style >= 0 && style < HANDS_COUNT ? style : HANDS_TAPERED;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_SECOND_HAND))) {
