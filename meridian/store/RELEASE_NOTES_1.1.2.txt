@@ -1,0 +1,5 @@
+The hour and minute hands now come in five styles. Pick Tapered, Dauphine, Leaf, Baton, or Breguet in settings.
+
+On color watches, Shine now lights the rim, hour markers, and hands together as you turn your wrist. If you had Shine or Rim glint enabled, the new Shine setting stays on.
+
+Weather now uses an approximate location rounded to about 1 km when requesting a forecast from Open-Meteo.
