@@ -1,0 +1,7 @@
+Show the second hand for one minute when you open Meridian, tap the watch, or flick your wrist. You can still keep it always on or off.
+
+Show all hour numbers, every second or third number, or none. Choose from three sizes and decide whether to include 12, 3, 6 and 9.
+
+Move your widgets to 10, 2, 4 and 8 o'clock to leave more room for the dial name. The name now comes in three sizes with an optional bold style.
+
+Timeline Quick View now covers the bottom of the dial without shrinking or moving the watch face.
