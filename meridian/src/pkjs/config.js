@@ -60,14 +60,6 @@ module.exports = [
       },
       {
         type: 'select',
-        messageKey: 'NUMBER_FONT',
-        label: 'Number font',
-        description: 'For the hour numbers.',
-        defaultValue: '0',
-        options: FONT_OPTIONS
-      },
-      {
-        type: 'select',
         messageKey: 'INFO_FONT',
         label: 'Information font',
         description: 'For the weather, date, battery and health information.',
@@ -88,11 +80,44 @@ module.exports = [
         ]
       },
       {
-        type: 'toggle',
+        type: 'select',
         messageKey: 'HOUR_NUMBERS',
-        label: 'Show hour numbers',
-        description: 'Numbers are left out where information is shown.',
-        defaultValue: false
+        label: 'Hour numbers',
+        defaultValue: '0',
+        // Values are the step between the numbers.
+        options: [
+          { label: 'None', value: '0' },
+          { label: 'All', value: '1' },
+          { label: 'Every 2: 2, 4, 6, 8, 10, 12', value: '2' },
+          { label: 'Every 3: 3, 6, 9, 12', value: '3' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'QUARTER_NUMBERS',
+        label: 'Show 12, 3, 6 and 9',
+        description: 'Whether the hour numbers include these four, so keep it on for ' +
+          '"Every 3". Information beside them moves in a little to make room.',
+        defaultValue: true
+      },
+      {
+        type: 'select',
+        messageKey: 'NUMBER_FONT',
+        label: 'Hour number font',
+        defaultValue: '0',
+        options: FONT_OPTIONS
+      },
+      {
+        type: 'select',
+        messageKey: 'NUMBER_SIZE',
+        label: 'Hour number size',
+        description: 'On smaller watches, Large may leave no room for the name on the dial.',
+        defaultValue: '1',
+        options: [
+          { label: 'Small', value: '0' },
+          { label: 'Medium', value: '1' },
+          { label: 'Large', value: '2' }
+        ]
       },
       {
         type: 'toggle',
@@ -102,11 +127,17 @@ module.exports = [
         defaultValue: true
       },
       {
-        type: 'toggle',
+        type: 'select',
         messageKey: 'SECOND_HAND',
-        label: 'Show second hand',
-        description: 'Updates every second, which uses more battery.',
-        defaultValue: false
+        label: 'Second hand',
+        description: '"For a minute" starts when you tap the watch or flick your wrist, and ' +
+          'when the face opens. "Always" uses the most battery.',
+        defaultValue: '0',
+        options: [
+          { label: 'Never', value: '0' },
+          { label: 'For a minute', value: '2' },
+          { label: 'Always', value: '1' }
+        ]
       },
       {
         type: 'toggle',
@@ -131,12 +162,20 @@ module.exports = [
         type: 'select',
         messageKey: 'NAME_SIZE',
         label: 'Name size',
-        description: 'Small matches the information\'s labels; large matches its values.',
+        description: 'The name uses the information font. Where a size does not fit, ' +
+          'a smaller one is used, or the name is left out.',
         defaultValue: '0',
         options: [
           { label: 'Small', value: '0' },
-          { label: 'Large', value: '1' }
+          { label: 'Medium', value: '1' },
+          { label: 'Large', value: '2' }
         ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'NAME_BOLD',
+        label: 'Bold name',
+        defaultValue: false
       },
       {
         type: 'slider',
@@ -163,29 +202,41 @@ module.exports = [
       },
       {
         type: 'select',
+        messageKey: 'INFO_LAYOUT',
+        label: 'Positions',
+        description: 'On smaller watches, or with large hour numbers, the information may ' +
+          'take the place of the 10, 2, 4 and 8.',
+        defaultValue: '0',
+        options: [
+          { label: '12, 3, 6 and 9 o\'clock', value: '0' },
+          { label: '10, 2, 4 and 8 o\'clock', value: '1' }
+        ]
+      },
+      {
+        type: 'select',
         messageKey: 'SLOT_TOP',
-        label: '12 o\'clock',
+        label: '12 o\'clock (or 10)',
         defaultValue: '1',
         options: SLOT_OPTIONS
       },
       {
         type: 'select',
         messageKey: 'SLOT_RIGHT',
-        label: '3 o\'clock',
+        label: '3 o\'clock (or 2)',
         defaultValue: '2',
         options: SLOT_OPTIONS
       },
       {
         type: 'select',
         messageKey: 'SLOT_BOTTOM',
-        label: '6 o\'clock',
+        label: '6 o\'clock (or 4)',
         defaultValue: '4',
         options: SLOT_OPTIONS
       },
       {
         type: 'select',
         messageKey: 'SLOT_LEFT',
-        label: '9 o\'clock',
+        label: '9 o\'clock (or 8)',
         defaultValue: '3',
         options: SLOT_OPTIONS
       }

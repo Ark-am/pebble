@@ -11,19 +11,37 @@ from the settings; by default they are:
 | 6 o'clock | Today's health data: steps, distance, active calories, active minutes, sleep, and heart rate (on watches with a sensor). **Tap the watch** to cycle through them. |
 | 9 o'clock | Battery percentage and gauge (red when low, green while charging), plus alerts for a disconnected phone and Quiet Time |
 
+**Positions** in the settings moves them round to 10, 2, 4 and 8 o'clock, in
+that order: what was at 12 goes to 10, 3 to 2, 6 to 4 and 9 to 8. The name on
+the dial then has the space at 12 to itself.
+
 The watch vibrates twice if the phone disconnects, except during Quiet Time.
 Aplite has no health data, so its health position shows the month and year.
 
 Below the 12 o'clock marker the dial shows a name, "PEBBLE" by default. Set
 any text under **Name on the dial** in the settings, or leave it empty to show
 no name. Long names are cut off with "…". When nothing is shown at 12
-o'clock, the name moves down into that space. **Name size** shows it small,
-like the information's labels, or large, like its values.
+o'clock, the name moves down into that space. **Name size** makes it
+small, medium or large, and **Bold name** makes it bolder. Where a size does
+not fit between the numbers and the information, the next smaller one that fits
+is used instead.
 
 On rectangular watches the minute track follows the edge of the screen; on
 round watches it follows the circle. Turn off **Show minute lines** to leave
-only the hour marks. When a Timeline Quick View covers part of
-the screen, the dial shrinks to fit the remaining area.
+only the hour marks. When a Timeline Quick View appears, it covers the bottom
+of the dial, which stays the same size and in the same place.
+
+**Hour numbers** shows all of them, every 2nd (2, 4, 6…), every 3rd (3, 6, 9
+and 12) or none. Turn off **Show 12, 3, 6 and 9** to leave those four out of
+them. Where one of the four shows next to information, the information (and
+the name, at 12) moves in to make room.
+**Hour number size** makes the numbers small, medium or large.
+Where the 12, the name and the information do not all fit, as with large
+numbers on the 144 by 168 screens or on a turned rectangular dial, the name is
+left out. Information at 10, 2,
+4 and 8 makes room for those numbers too, but where it would be pushed
+together in the middle (medium and large numbers on the 144 by 168 screens,
+large ones on Chalk) those four are left out instead.
 
 The whole face can be turned to suit how the watch is worn: set **Rotate the
 dial** in the settings, from -180 to 180 degrees in steps of 5 (positive is
@@ -46,6 +64,15 @@ which needs no account or API key. The watch requests an update every 30
 minutes and keeps the last reading if the phone is unavailable. When no
 position shows the weather, the phone does not ask for the location at all.
 
+## Second hand
+
+**Second hand** in the settings shows it never (the default), always, or for a
+minute at a time: from a tap on the watch or a flick of the wrist, and when
+the face opens. Another tap starts the minute again. Drawing the face every
+second is what uses the battery, so between those minutes the face updates
+once a minute, as it does without a second hand. A tap also moves the health
+data on, where that is shown.
+
 ## Hands
 
 **Hour and minute hands** in the settings chooses their shape:
@@ -67,7 +94,7 @@ first and shows "not responding", so test any change to them there.
 
 ## Font styles
 
-Two settings choose the fonts: **Number font** (the hour numbers) and
+Two settings choose the fonts: **Hour number font** and
 **Information font** (the weather, date, battery and health information). Each offers:
 
 | Style | Font |
@@ -150,7 +177,7 @@ pebble emu-bt-connection --emulator basalt --connected no  # disconnected alert
 pebble emu-steps --emulator basalt 8432                    # set today's steps
 pebble emu-heart-rate --emulator emery 72                  # heart rate (emery)
 pebble emu-tap --emulator basalt                           # cycle health metric
-pebble emu-set-timeline-quick-view --emulator basalt on    # Quick View layout
+pebble emu-set-timeline-quick-view --emulator basalt on    # Quick View over the dial
 pebble emu-accel --emulator basalt custom swivel.txt       # move the light (Shine on)
 ```
 

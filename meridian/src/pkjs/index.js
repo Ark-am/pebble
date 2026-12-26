@@ -18,6 +18,23 @@ function mergeRimGlint() {
 }
 mergeRimGlint();
 
+// The hour numbers and the second hand used to be switches; the settings page
+// now lists choices for them, where 0 is what was off and 1 what was on.
+function convertOldSettings() {
+  var settings = savedSettings();
+  ['HOUR_NUMBERS', 'SECOND_HAND'].forEach(function (key) {
+    if (typeof settings[key] === 'boolean') {
+      settings[key] = settings[key] ? '1' : '0';
+    }
+  });
+  // The medium name used to be the large one, and always bold.
+  if (settings.NAME_SIZE === '1' && !('NAME_BOLD' in settings)) {
+    settings.NAME_BOLD = true;
+  }
+  localStorage.setItem('clay-settings', JSON.stringify(settings));
+}
+convertOldSettings();
+
 var LOCATION_OPTIONS = { timeout: 15000, maximumAge: 10 * 60 * 1000 };
 
 // WMO weather interpretation codes, as used by Open-Meteo.

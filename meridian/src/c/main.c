@@ -33,7 +33,6 @@
   #define HOUR_TICK_WIDTH 5
   #define CORNER_RADIUS 36
   #define MINUTE_TICK_LENGTH 6
-  #define NUMERAL_RADIUS 12
 #else
   #define VALUE_FONT FONT_KEY_GOTHIC_18_BOLD
   #define LABEL_FONT FONT_KEY_GOTHIC_14
@@ -48,13 +47,14 @@
   #define HOUR_TICK_WIDTH 4
   #define CORNER_RADIUS 28
   #define MINUTE_TICK_LENGTH 4
-  #define NUMERAL_RADIUS 9
 #endif
 
 #define SLOT_WIDE_WIDTH 90
 // How far out from the centre the 12 and 6 o'clock information sits, as a
 // percentage of the distance to the edge.
 #define SLOT_DISTANCE_PERCENT 50
+// The same for the information at 10, 2, 4 and 8.
+#define DIAGONAL_DISTANCE_PERCENT 56
 #define LINE_GAP 2
 #define EDGE_INSET 2
 
@@ -67,26 +67,43 @@ typedef enum {
   SLOT_KIND_COUNT,
 } SlotKind;
 
-// Slot positions, clockwise from 12 o'clock.
+// Slot positions, clockwise from 12 o'clock (see slot_hour()).
 enum { POSITION_TOP, POSITION_RIGHT, POSITION_BOTTOM, POSITION_LEFT, POSITION_COUNT };
+
+// Where the slot positions sit: at 12, 3, 6 and 9 o'clock, or moved round to
+// 10, 2, 4 and 8.
+enum { LAYOUT_STRAIGHT, LAYOUT_DIAGONAL, LAYOUT_COUNT };
 
 // Keeps a function's variables off the stack until it is called.
 #define NOINLINE __attribute__((noinline))
 
 // Sizes for the name on the dial: the information's label or value size.
-enum { NAME_SMALL, NAME_LARGE };
+enum { NAME_SMALL, NAME_MEDIUM, NAME_LARGE, NAME_SIZE_COUNT };
 
 // The shapes of the hour and minute hands; values match src/pkjs/config.js.
 enum { HANDS_TAPERED, HANDS_DAUPHINE, HANDS_LEAF, HANDS_BATON, HANDS_BREGUET, HANDS_COUNT };
 
+// Sizes for the hour numbers; values match src/pkjs/config.js.
+enum { NUMBERS_SMALL, NUMBERS_MEDIUM, NUMBERS_LARGE, NUMBERS_SIZE_COUNT };
+
+// When the second hand shows; values match src/pkjs/config.js.
+enum { SECONDS_NEVER, SECONDS_ALWAYS, SECONDS_FOR_A_MINUTE, SECONDS_COUNT };
+
+// The hour numbers can show as few as every 3rd one.
+#define MAX_NUMBER_STEP 3
+
 // Saved with persist_write_data, so only append fields and bump the version.
-#define SETTINGS_VERSION 8
+#define SETTINGS_VERSION 12
 typedef struct {
   uint8_t version;
   bool light_theme;
   uint8_t accent_argb;
-  bool hour_numbers;
-  bool second_hand;
+  // Which hour numbers show: every one (1), every 2nd or every 3rd, counted
+  // from 12, or none (0). It used to be a bool, which reads the same.
+  uint8_t hour_numbers;
+  // When the second hand shows, SECONDS_NEVER and so on. It used to be a bool,
+  // which reads as never or always.
+  uint8_t second_hand;
   bool disconnect_vibe;
   uint8_t slots[POSITION_COUNT];
   // Added in version 2: degrees the whole dial is turned, clockwise.
@@ -98,7 +115,7 @@ typedef struct {
   // Added in version 4: the name shown below 12 o'clock; empty shows none.
   char dial_name[32];
   // Added in version 5: light catches the face as the watch moves (see
-  // "Shine"), and the name's size, NAME_SMALL or NAME_LARGE.
+  // "Shine"), and the name's size, NAME_SMALL and so on.
   bool shine;
   uint8_t name_size;
   // Added in version 6 as a setting of its own, and part of shine since. It
@@ -109,6 +126,16 @@ typedef struct {
   bool minute_ticks;
   // Added in version 8: the shape of the hands, HANDS_TAPERED and so on.
   uint8_t hand_style;
+  // Added in version 9: whether 12, 3, 6 and 9 are among the hour numbers. It
+  // sits where version 8 had a padding byte.
+  bool quarter_numbers;
+  // Added in version 10: the size of the hour numbers, NUMBERS_SMALL and so on.
+  uint8_t number_size;
+  // Added in version 11: LAYOUT_STRAIGHT or LAYOUT_DIAGONAL. It sits where
+  // version 10 had a padding byte.
+  uint8_t info_layout;
+  // Added in version 12: whether the name is bold.
+  bool name_bold;
 } Settings;
 
 // How much of the settings each version saved, so older settings carry over
@@ -124,6 +151,12 @@ static int settings_size(uint8_t version) {
     // a multiple of rotation's 2 bytes.
     case 6: return (offsetof(Settings, minute_ticks) + 1) & ~1;
     case 7: return offsetof(Settings, hand_style);
+    // Version 8 ended in a byte of padding too.
+    case 8: return (offsetof(Settings, quarter_numbers) + 1) & ~1;
+    case 9: return offsetof(Settings, number_size);
+    // And so did version 10.
+    case 10: return (offsetof(Settings, info_layout) + 1) & ~1;
+    case 11: return offsetof(Settings, name_bold);
     case SETTINGS_VERSION: return sizeof(Settings);
     default: return -1;
   }
@@ -139,6 +172,44 @@ static bool slot_shown(SlotKind kind) {
     }
   }
   return false;
+}
+
+// Runs while the second hand shows for a minute (see "Second hand").
+static AppTimer *s_seconds_timer;
+
+static bool seconds_shown(void) {
+  return s_settings.second_hand == SECONDS_ALWAYS || s_seconds_timer;
+}
+
+// Whether the information at 10, 2, 4 and 8 leaves no room for those numbers.
+static bool s_crowded;
+
+// The hour a slot position sits at.
+static int slot_hour(int position) {
+  static const uint8_t HOURS[LAYOUT_COUNT][POSITION_COUNT] = {
+    [LAYOUT_STRAIGHT] = { 0, 3, 6, 9 },
+    [LAYOUT_DIAGONAL] = { 10, 2, 4, 8 },
+  };
+  return HOURS[s_settings.info_layout][position];
+}
+
+// Whether information shows at an hour.
+static bool info_at(int hour) {
+  for (int i = 0; i < POSITION_COUNT; i++) {
+    if (s_settings.slots[i] != SLOT_NONE && slot_hour(i) == hour) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether an hour's number shows. Information at the same hour moves in to
+// make room (see slot_distance()), except where there is only room for the
+// information.
+static bool number_shown(int hour) {
+  const int step = s_settings.hour_numbers;
+  return step && hour % step == 0 && (hour % 3 || s_settings.quarter_numbers)
+    && !(s_crowded && info_at(hour));
 }
 
 typedef struct {
@@ -159,6 +230,8 @@ static Layer *s_canvas;
 static StyledFont s_numeral_font;
 static StyledFont s_value_font;
 static StyledFont s_label_font;
+// The chosen size of the name and those below it, for where that does not fit.
+static StyledFont s_name_fonts[NAME_SIZE_COUNT];
 
 static BatteryChargeState s_battery;
 static bool s_bluetooth_connected;
@@ -273,7 +346,7 @@ static void health_handler(HealthEventType event, void *context) {
   }
 }
 
-static void tap_handler(AccelAxisType axis, int32_t direction) {
+static void show_next_metric(void) {
   if (!slot_shown(SLOT_HEALTH)) {
     return;
   }
@@ -291,8 +364,8 @@ static void settings_set_defaults(Settings *settings) {
     .version = SETTINGS_VERSION,
     .light_theme = false,
     .accent_argb = GColorChromeYellowARGB8,
-    .hour_numbers = false,
-    .second_hand = false,
+    .hour_numbers = 0,
+    .second_hand = SECONDS_NEVER,
     .disconnect_vibe = true,
     .slots = { SLOT_WEATHER, SLOT_DATE, SLOT_HEALTH, SLOT_BATTERY },
     .dial_name = DEFAULT_DIAL_NAME,
@@ -300,6 +373,10 @@ static void settings_set_defaults(Settings *settings) {
     .name_size = NAME_SMALL,
     .minute_ticks = true,
     .hand_style = HANDS_TAPERED,
+    .quarter_numbers = true,
+    .number_size = NUMBERS_MEDIUM,
+    .info_layout = LAYOUT_STRAIGHT,
+    .name_bold = false,
   };
 }
 
@@ -402,7 +479,8 @@ static int32_t dial_angle(int32_t angle) {
 // there, then calls piece_end(). Without a turn they do nothing.
 
 #if defined(PBL_ROUND)
-#define MAX_PIECES 16
+// Twelve hour numbers, the name and the information.
+#define MAX_PIECES (12 + 1 + POSITION_COUNT)
 
 typedef struct {
   GBitmap *image;
@@ -733,7 +811,7 @@ static void draw_ticks(GContext *ctx, GRect bounds, GPoint centre) {
                        ray_point(centre, angle, outer));
   }
 
-  if (s_settings.hour_numbers && s_settings.slots[POSITION_TOP] == SLOT_NONE) {
+  if (number_shown(0)) {
     return;  // The accent "12" numeral marks the top instead.
   }
 
@@ -1065,66 +1143,249 @@ static NOINLINE void draw_hand(GContext *ctx, GPoint centre, int32_t angle,
   }
 }
 
-// Hour numbers sit just inside the ticks. A number is left out where a
-// complication occupies its position, so they never overlap.
+// The angle of an hour's line from the centre of the dial, as its text sees
+// it. On round watches text turns with the dial; on rectangular ones it stays
+// upright.
+static int32_t text_angle(int hour) {
+  const int32_t angle = TRIG_MAX_ANGLE * hour / 12;
+  return PBL_IF_ROUND_ELSE(angle, dial_angle(angle));
+}
+
+// How far text at an hour reaches from its middle, along the hour's line.
+static int32_t text_reach(int hour, GSize size) {
+  const int32_t angle = text_angle(hour);
+  return (abs(sin_lookup(angle)) * size.w / 2
+    + abs(cos_lookup(angle)) * size.h / 2) / TRIG_MAX_RATIO;
+}
+
+// The hour numbers in each size: Pebble's own font for them, the blank space
+// it leaves above the digits, the digits' height, how far a number reaches
+// from its middle, and the bundled fonts of that size.
+static const struct {
+  const char *font;
+  int8_t pad;
+  int8_t height;
+  int8_t radius;
+  const CustomFont *custom;
+} NUMBERS[NUMBERS_SIZE_COUNT] = {
+#if PBL_DISPLAY_WIDTH >= 200
+  [NUMBERS_SMALL] = { FONT_KEY_GOTHIC_18_BOLD, 5, 13, 9, FONTS_NUMERAL_S },
+  [NUMBERS_MEDIUM] = { FONT_KEY_GOTHIC_24_BOLD, 7, 17, 12, FONTS_NUMERAL },
+  [NUMBERS_LARGE] = { FONT_KEY_GOTHIC_28_BOLD, 8, 20, 14, FONTS_NUMERAL_L },
+#else
+  [NUMBERS_SMALL] = { FONT_KEY_GOTHIC_14_BOLD, 4, 10, 7, FONTS_NUMERAL_S },
+  [NUMBERS_MEDIUM] = { FONT_KEY_GOTHIC_18_BOLD, 5, 13, 9, FONTS_NUMERAL },
+  [NUMBERS_LARGE] = { FONT_KEY_GOTHIC_24_BOLD, 7, 17, 12, FONTS_NUMERAL_L },
+#endif
+};
+
+// How far out the middle of an hour number is.
+static int32_t number_distance(GRect bounds, int32_t angle) {
+  return edge_distance(bounds, angle) - HOUR_TICK_LENGTH - 3
+    - NUMBERS[s_settings.number_size].radius;
+}
+
+// How far out the 12, 3, 6 or 9 begins.
+static int32_t quarter_edge(GRect bounds, int hour) {
+  const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
+  const int16_t radius = NUMBERS[s_settings.number_size].radius;
+  const GSize size = GSize(hour == 0 ? radius * 2 : radius,
+                           NUMBERS[s_settings.number_size].height);
+  return number_distance(bounds, angle) - text_reach(hour, size);
+}
+
+// About the size of a slot's information: as wide as a step count, so that its
+// place does not change with the text.
+#define INFO_SIZE GSize(SLOT_SIDE_WIDTH * 4 / 5, VALUE_HEIGHT + LINE_GAP + LABEL_HEIGHT)
+
+// How far out the middle of the information at 2, 4, 8 or 10 can be beside its
+// number. They pass each other at a corner, so they are clear of each other
+// once they are far enough apart either across or down.
+static int32_t beside_number(GRect bounds, int hour) {
+  const int32_t angle = text_angle(hour);
+  const int32_t across = abs(sin_lookup(angle));
+  const int32_t down = abs(cos_lookup(angle));
+  const GSize info = INFO_SIZE;
+  const int16_t radius = NUMBERS[s_settings.number_size].radius;
+  const int32_t width = info.w / 2 + radius + 3;
+  const int32_t height = (info.h + NUMBERS[s_settings.number_size].height) / 2 + 3;
+  const int32_t by_width = across ? width * TRIG_MAX_RATIO / across : INT32_MAX;
+  const int32_t by_height = down ? height * TRIG_MAX_RATIO / down : INT32_MAX;
+  return number_distance(bounds, dial_angle(TRIG_MAX_ANGLE * hour / 12))
+    - (by_width < by_height ? by_width : by_height);
+}
+
+// Whether making room for the 2, 4, 8 and 10 would push the information there
+// into each other. At those hours it is half as far up or down as it is out,
+// so it needs to be its own height out, and a little more to look clear.
+static bool numbers_crowd_info(GRect bounds) {
+  if (s_settings.info_layout != LAYOUT_DIAGONAL) {
+    return false;
+  }
+  for (int i = 0; i < POSITION_COUNT; i++) {
+    if (beside_number(bounds, slot_hour(i)) < INFO_SIZE.h + 3) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Hour numbers sit just inside the ticks.
 static NOINLINE void draw_hour_numbers(GContext *ctx, GRect bounds, GPoint centre) {
-  static const int8_t slot_for_hour[12] = {
-    POSITION_TOP, -1, -1, POSITION_RIGHT, -1, -1,
-    POSITION_BOTTOM, -1, -1, POSITION_LEFT, -1, -1,
-  };
-  for (int hour = 0; hour < 12; hour++) {
-    const int8_t slot = slot_for_hour[hour];
-    if (slot >= 0 && s_settings.slots[slot] != SLOT_NONE) {
+  const int16_t height = NUMBERS[s_settings.number_size].height;
+  const int16_t radius = NUMBERS[s_settings.number_size].radius;
+  for (unsigned int hour = 0; hour < 12; hour += s_settings.hour_numbers) {
+    if (!number_shown(hour)) {
       continue;
     }
     const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
-    const int32_t distance = edge_distance(bounds, angle)
-      - HOUR_TICK_LENGTH - 3 - NUMERAL_RADIUS;
-    const GPoint at = piece_begin(ray_point(centre, angle, distance),
-                                  GSize(NUMERAL_RADIUS * 3, VALUE_HEIGHT + 8));
+    const GPoint at = piece_begin(ray_point(centre, angle, number_distance(bounds, angle)),
+                                  GSize(radius * 3, height + 8));
     char text[3];
-    snprintf(text, sizeof(text), "%d", hour == 0 ? 12 : hour);
+    snprintf(text, sizeof(text), "%u", (hour + 11) % 12 + 1);
     draw_text_line(ctx, text, s_numeral_font.font,
                    hour == 0 ? s_palette.accent : s_palette.foreground,
-                   at, at.y - VALUE_HEIGHT / 2, s_numeral_font.pad, VALUE_HEIGHT,
-                   NUMERAL_RADIUS * 4);
+                   at, at.y - height / 2, s_numeral_font.pad, height, radius * 4);
     piece_end(ctx);
   }
 }
 
+// The name on the dial in each size, plain and bold: Pebble's own font for it,
+// the blank space above its letters, their height, and the bundled fonts of
+// that size.
+typedef struct {
+  const char *font;
+  int8_t pad;
+  int8_t height;
+  const CustomFont *custom;
+} NameFont;
+
+static const NameFont NAMES[NAME_SIZE_COUNT][2] = {
+#if PBL_DISPLAY_WIDTH >= 200
+  [NAME_SMALL] = { { FONT_KEY_GOTHIC_18, 5, 13, FONTS_LABEL },
+                   { FONT_KEY_GOTHIC_18_BOLD, 5, 13, FONTS_NAME_S_BOLD } },
+  [NAME_MEDIUM] = { { FONT_KEY_GOTHIC_24, 7, 17, FONTS_NAME_M },
+                    { FONT_KEY_GOTHIC_24_BOLD, 7, 17, FONTS_VALUE } },
+  [NAME_LARGE] = { { FONT_KEY_GOTHIC_28, 8, 20, FONTS_NAME_L },
+                   { FONT_KEY_GOTHIC_28_BOLD, 8, 20, FONTS_NAME_L_BOLD } },
+#else
+  [NAME_SMALL] = { { FONT_KEY_GOTHIC_14, 4, 10, FONTS_LABEL },
+                   { FONT_KEY_GOTHIC_14_BOLD, 4, 10, FONTS_NAME_S_BOLD } },
+  [NAME_MEDIUM] = { { FONT_KEY_GOTHIC_18, 5, 13, FONTS_NAME_M },
+                    { FONT_KEY_GOTHIC_18_BOLD, 5, 13, FONTS_VALUE } },
+  [NAME_LARGE] = { { FONT_KEY_GOTHIC_24, 7, 17, FONTS_NAME_L },
+                   { FONT_KEY_GOTHIC_24_BOLD, 7, 17, FONTS_NAME_L_BOLD } },
+#endif
+};
+
+#if PBL_RECT
+// Whether the name, with its middle `distance` from the centre, is clear of
+// the information at 12 o'clock and of the 11 and the 1. On a turned dial the
+// text stays upright, so these may be beside it as well as below it.
+static NOINLINE bool name_is_clear(GRect bounds, GSize name, int32_t distance) {
+  const GPoint at = ray_point(GPointZero, dial_angle(0), distance);
+  const int16_t radius = NUMBERS[s_settings.number_size].radius;
+  for (int hour = -1; hour <= 1; hour++) {
+    const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
+    GSize size = GSize(radius * 2, NUMBERS[s_settings.number_size].height);
+    int32_t out = number_distance(bounds, angle);
+    if (hour == 0) {
+      size = INFO_SIZE;
+      out = text_reach(0, size) + HOUR_HAND_WIDTH / 2 + 2;  // As far in as it goes.
+    }
+    if (hour != 0 && !number_shown((hour + 12) % 12)) {
+      continue;
+    }
+    const GPoint other = ray_point(GPointZero, angle, out);
+    if (abs(at.x - other.x) < (name.w + size.w) / 2 + 2
+        && abs(at.y - other.y) < (name.h + size.h) / 2 + 2) {
+      return false;
+    }
+  }
+  return true;
+}
+#endif
+
 // The name chosen in the settings, just inside the 12 o'clock marker (or below
 // the "12" when that number shows instead), above the information at 12
-// o'clock. A name too long for the dial is cut off with an ellipsis.
-static void draw_dial_name(GContext *ctx, GRect bounds, GPoint centre) {
+// o'clock. A name too long for the dial is cut off with an ellipsis. Returns
+// how far out the space left for that information ends.
+static int32_t draw_dial_name(GContext *ctx, GRect bounds, GPoint centre) {
   const char *name = s_settings.dial_name;
-  if (!name[0]) {
-    return;
-  }
-  // Drawn in the information font, at the size of its labels or its values.
-  const bool large = s_settings.name_size == NAME_LARGE;
-  const StyledFont *font = large ? &s_value_font : &s_label_font;
-  const int16_t height = large ? VALUE_HEIGHT : LABEL_HEIGHT;
   const int32_t angle = dial_angle(0);
-  const GSize text = graphics_text_layout_get_content_size(
-    name, font->font, GRect(0, 0, SLOT_WIDE_WIDTH, height + font->pad * 2),
-    GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter);
-  int32_t distance = edge_distance(bounds, angle) - HOUR_TICK_LENGTH - 3;
-  if (s_settings.hour_numbers && s_settings.slots[POSITION_TOP] == SLOT_NONE) {
-    distance -= NUMERAL_RADIUS + VALUE_HEIGHT / 2;
+  const bool numbered = number_shown(0);
+  int32_t distance = numbered ? quarter_edge(bounds, 0)
+                              : edge_distance(bounds, angle) - HOUR_TICK_LENGTH - 3;
+  if (!name[0]) {
+    return distance;
   }
-  // Keep the whole name clear of the marker: on round watches it turns with
-  // the dial, and on rectangular ones it stays upright, so it reaches further
-  // along the ray when the dial is turned to the side.
-#if defined(PBL_ROUND)
-  const int32_t reach = height / 2;
-#else
-  const int32_t reach = (abs(sin_lookup(angle)) * text.w / 2
-    + abs(cos_lookup(angle)) * height / 2) / TRIG_MAX_RATIO;
+  // Varela Round has no bold, so it is drawn twice, a pixel apart.
+  const bool twice = s_settings.name_bold && s_settings.info_font == FONT_STYLE_ROUNDED;
+  const bool alone = !info_at(0);
+  // The 12, the name and the information may not all fit above the
+  // information at 3 and 9 o'clock, which reaches half its height up from the
+  // centre.
+  const int16_t info = VALUE_HEIGHT + LINE_GAP + LABEL_HEIGHT;
+  const bool turned = PBL_IF_RECT_ELSE(angle != 0, false);
+  const int32_t room = numbered && !alone && !turned ? distance - 5 - info - info / 2 : INT16_MAX;
+  // As far down as the 11 and the 1, it has to fit between them. They are as
+  // far apart as they are from the centre, or a little more where the numbers
+  // follow a straight edge.
+  const int32_t out = number_distance(bounds, angle);
+  const int32_t beside = PBL_IF_ROUND_ELSE(out * 87 / 100, out)
+    + NUMBERS[s_settings.number_size].height / 2;
+  const int16_t gap = PBL_IF_ROUND_ELSE(out, out * 115 / 100)
+    - NUMBERS[s_settings.number_size].radius * 2 - 2;
+
+  // The largest size that fits, up to the one chosen. A name too long even
+  // when small is cut off, and one without the space for that is left out.
+  const StyledFont *font;
+  int16_t height, widest;
+  GSize text;
+  bool fits;
+  int size = s_settings.name_size;
+  while (true) {
+    font = &s_name_fonts[size];
+    height = NAMES[size][0].height;
+    const bool between = !alone && s_settings.hour_numbers == 1 && distance - 3 - height < beside;
+    widest = between ? gap : SLOT_WIDE_WIDTH;
+    text = graphics_text_layout_get_content_size(
+      name, font->font, GRect(0, 0, bounds.size.w, height + font->pad * 2),
+      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter);
+    fits = height <= room;
+#if PBL_RECT
+    if (turned && !alone) {
+      const GSize cut = GSize(text.w < widest ? text.w : widest, height);
+      fits = name_is_clear(bounds, cut, distance - 3 - text_reach(0, cut));
+    }
 #endif
+    if (size == NAME_SMALL || (fits && (!between || text.w <= widest))) {
+      break;
+    }
+    size--;
+  }
+  if (!fits) {
+    return distance;
+  }
+  if (text.w > widest) {
+    text = graphics_text_layout_get_content_size(
+      name, font->font, GRect(0, 0, widest, height + font->pad * 2),
+      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter);
+  }
+  // Keep the whole name clear of the marker or the 12.
+  const int32_t reach = text_reach(0, GSize(text.w, height));
   distance -= 3 + reach;
-  // With nothing shown at 12 o'clock, the name moves down into that space.
-  if (s_settings.slots[POSITION_TOP] == SLOT_NONE) {
-    distance = edge_distance(bounds, angle) * SLOT_DISTANCE_PERCENT / 100;
+  // With nothing shown at 12 o'clock, the name moves down into that space, but
+  // stays above any information at 10 and 2, which is half as far up as it is
+  // out.
+  int32_t middle = edge_distance(bounds, angle) * SLOT_DISTANCE_PERCENT / 100;
+  if (info_at(10) || info_at(2)) {
+    const int32_t beside_info = edge_distance(bounds, dial_angle(TRIG_MAX_ANGLE / 6))
+      * DIAGONAL_DISTANCE_PERCENT / 200 + info / 2 + 2 + reach;
+    middle = middle > beside_info ? middle : beside_info;
+  }
+  if (alone && middle < distance) {
+    distance = middle;
   }
 
   const int16_t width = text.w + 8;
@@ -1132,10 +1393,45 @@ static void draw_dial_name(GContext *ctx, GRect bounds, GPoint centre) {
                                 GSize(width, height + 8));
   const int16_t top = at.y - height / 2 - font->pad;
   graphics_context_set_text_color(ctx, s_palette.label);
-  graphics_draw_text(ctx, name, font->font,
-                     GRect(at.x - width / 2, top, width, height + font->pad * 2),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+  for (int i = 0; i <= twice; i++) {
+    graphics_draw_text(ctx, name, font->font,
+                       GRect(at.x - width / 2 + i, top, width, height + font->pad * 2),
+                       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+  }
   piece_end(ctx);
+  return distance - reach;
+}
+
+// How far out the middle of a position's information is. Where an hour number
+// shows as well, the information moves in as far as it needs to: clear of the
+// number, and of the name at 12 o'clock, which leaves the space up to
+// `top_edge`.
+static NOINLINE int32_t slot_distance(GRect bounds, int position, int32_t top_edge) {
+  const int hour = slot_hour(position);
+  const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
+  const int32_t distance = edge_distance(bounds, angle)
+    * (hour % 3 ? DIAGONAL_DISTANCE_PERCENT : hour % 6 ? 52 : SLOT_DISTANCE_PERCENT) / 100;
+  // At 12 it also keeps clear of a large name.
+  if (!number_shown(hour) && hour) {
+    return distance;
+  }
+  if (hour % 3) {
+    const int32_t beside = beside_number(bounds, hour);
+    return distance < beside ? distance : beside;
+  }
+  const int32_t reach = text_reach(hour, INFO_SIZE);
+  int32_t furthest = (hour == 0 ? top_edge : quarter_edge(bounds, hour)) - 3 - reach;
+  if (hour == 0 && s_settings.slots[position] == SLOT_BATTERY
+      && (!s_bluetooth_connected || quiet_time_is_active())) {
+    furthest -= 13;  // Room for the alerts above it.
+  }
+  // Not so far in that it runs into the middle of the hands. At 3 and 9 the
+  // text is above and below that, so it can come closer.
+  const int32_t nearest = reach + (hour % 6 ? 1 : HOUR_HAND_WIDTH / 2 + 2);
+  if (furthest < nearest) {
+    furthest = nearest;
+  }
+  return distance < furthest ? distance : furthest;
 }
 
 static void draw_weather(GContext *ctx, GPoint at, int16_t width) {
@@ -1199,9 +1495,11 @@ static void draw_slot(GContext *ctx, SlotKind kind, GPoint at, int16_t width,
 }
 
 static void canvas_update_proc(Layer *layer, GContext *ctx) {
-  // The unobstructed area shrinks when a Timeline Quick View is showing.
-  const GRect bounds = layer_get_unobstructed_bounds(layer);
+  // The whole screen, even while a Timeline Quick View covers the bottom of
+  // it: the watch draws that over the face, which stays as it is.
+  const GRect bounds = layer_get_bounds(layer);
   const GPoint centre = grect_center_point(&bounds);
+  s_crowded = numbers_crowd_info(bounds);
   const time_t now = time(NULL);
   const struct tm *t = localtime(&now);
 
@@ -1231,7 +1529,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   if (s_settings.hour_numbers) {
     draw_hour_numbers(ctx, bounds, centre);
   }
-  draw_dial_name(ctx, bounds, centre);
+  const int32_t top_edge = draw_dial_name(ctx, bounds, centre);
 
   const int32_t reach_x = edge_distance(bounds, TRIG_MAX_ANGLE / 4);
   const int32_t reach_y = edge_distance(bounds, 0);
@@ -1243,12 +1541,13 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
     if (s_settings.slots[position] == SLOT_NONE) {
       continue;
     }
-    const int32_t angle = dial_angle(TRIG_MAX_ANGLE * position / POSITION_COUNT);
-    const int32_t percent = position % 2 ? 52 : SLOT_DISTANCE_PERCENT;
-    const int16_t width = position % 2 ? SLOT_SIDE_WIDTH : SLOT_WIDE_WIDTH;
+    const int hour = slot_hour(position);
+    const int32_t angle = dial_angle(TRIG_MAX_ANGLE * hour / 12);
+    const int16_t width = hour % 3 ? SLOT_SIDE_WIDTH + 8
+      : hour % 6 ? SLOT_SIDE_WIDTH : SLOT_WIDE_WIDTH;
     // Tall enough for the battery's icons above and gauge below its value.
     const GPoint at = piece_begin(
-      ray_point(centre, angle, edge_distance(bounds, angle) * percent / 100),
+      ray_point(centre, angle, slot_distance(bounds, position, top_edge)),
       GSize(width + 4, VALUE_HEIGHT * 2 + 28));
     draw_slot(ctx, s_settings.slots[position], at, width, t);
     piece_end(ctx);
@@ -1270,7 +1569,7 @@ static void canvas_update_proc(Layer *layer, GContext *ctx) {
   draw_hand(ctx, centre, hour_angle, hour_length, HOUR_HAND_WIDTH, 6);
   draw_hand(ctx, centre, minute_angle, minute_length, MINUTE_HAND_WIDTH, 8);
 
-  if (s_settings.second_hand) {
+  if (seconds_shown()) {
     const int32_t second_angle = dial_angle(TRIG_MAX_ANGLE * t->tm_sec / 60);
     graphics_context_set_stroke_color(ctx, s_palette.accent);
     graphics_context_set_stroke_width(ctx, 1);
@@ -1311,10 +1610,67 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   }
 }
 
-// A second hand costs battery, so only tick every second while it is shown.
+// ---------------------------------------------------------------------------
+// Second hand
+//
+// Drawing the face every second is what makes the second hand use battery. It
+// can show for a minute at a time instead, from a tap or flick of the wrist or
+// from the face opening; the rest of the time the face updates once a minute.
+
+#define SECONDS_SHOWN_MS (60 * 1000)
+
 static void subscribe_ticks(void) {
-  tick_timer_service_subscribe(s_settings.second_hand ? SECOND_UNIT : MINUTE_UNIT,
-                               tick_handler);
+  tick_timer_service_subscribe(seconds_shown() ? SECOND_UNIT : MINUTE_UNIT, tick_handler);
+}
+
+static void hide_seconds(void *context) {
+  s_seconds_timer = NULL;
+  subscribe_ticks();
+  layer_mark_dirty(s_canvas);
+}
+
+// Starts the minute, or starts it again while the hand is showing.
+static void show_seconds(void) {
+  if (s_seconds_timer) {
+    app_timer_reschedule(s_seconds_timer, SECONDS_SHOWN_MS);
+    return;
+  }
+  s_seconds_timer = app_timer_register(SECONDS_SHOWN_MS, hide_seconds, NULL);
+  subscribe_ticks();
+  layer_mark_dirty(s_canvas);
+}
+
+static void tap_handler(AccelAxisType axis, int32_t direction) {
+  if (s_settings.second_hand == SECONDS_FOR_A_MINUTE) {
+    show_seconds();
+  }
+#if defined(PBL_HEALTH)
+  show_next_metric();
+#endif
+}
+
+// Follows the settings. Taps are only watched for while they do something.
+static void update_seconds(void) {
+  static bool s_watching_taps;
+  if (s_seconds_timer) {
+    app_timer_cancel(s_seconds_timer);
+    s_seconds_timer = NULL;
+  }
+  subscribe_ticks();
+  bool taps = false;
+#if defined(PBL_HEALTH)
+  taps = slot_shown(SLOT_HEALTH);
+#endif
+  if (s_settings.second_hand == SECONDS_FOR_A_MINUTE) {
+    taps = true;
+    show_seconds();
+  }
+  if (taps && !s_watching_taps) {
+    accel_tap_service_subscribe(tap_handler);
+  } else if (!taps && s_watching_taps) {
+    accel_tap_service_unsubscribe();
+  }
+  s_watching_taps = taps;
 }
 
 // ---------------------------------------------------------------------------
@@ -1527,16 +1883,23 @@ static void unload_fonts(void) {
   styled_font_unload(&s_numeral_font);
   styled_font_unload(&s_value_font);
   styled_font_unload(&s_label_font);
+  for (int size = 0; size < NAME_SIZE_COUNT; size++) {
+    styled_font_unload(&s_name_fonts[size]);
+  }
 }
 
 // Loads the chosen font styles: one for the hour numbers, one for the
 // information.
 static void load_fonts(void) {
   unload_fonts();
-  styled_font_load(&s_numeral_font, s_settings.number_font, VALUE_FONT, VALUE_PAD,
-                   FONTS_NUMERAL);
+  styled_font_load(&s_numeral_font, s_settings.number_font, NUMBERS[s_settings.number_size].font,
+                   NUMBERS[s_settings.number_size].pad, NUMBERS[s_settings.number_size].custom);
   styled_font_load(&s_value_font, s_settings.info_font, VALUE_FONT, VALUE_PAD, FONTS_VALUE);
   styled_font_load(&s_label_font, s_settings.info_font, LABEL_FONT, LABEL_PAD, FONTS_LABEL);
+  for (int size = 0; size < NAME_SIZE_COUNT && size <= s_settings.name_size; size++) {
+    const NameFont *name = &NAMES[size][s_settings.name_bold];
+    styled_font_load(&s_name_fonts[size], s_settings.info_font, name->font, name->pad, name->custom);
+  }
 }
 
 static bool read_settings(DictionaryIterator *iterator) {
@@ -1555,7 +1918,12 @@ static bool read_settings(DictionaryIterator *iterator) {
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_HOUR_NUMBERS))) {
-    s_settings.hour_numbers = tuple_int(tuple) != 0;
+    const int32_t step = tuple_int(tuple);
+    s_settings.hour_numbers = step >= 0 && step <= MAX_NUMBER_STEP ? step : 0;
+    changed = true;
+  }
+  if ((tuple = dict_find(iterator, MESSAGE_KEY_QUARTER_NUMBERS))) {
+    s_settings.quarter_numbers = tuple_int(tuple) != 0;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_MINUTE_TICKS))) {
@@ -1568,11 +1936,17 @@ static bool read_settings(DictionaryIterator *iterator) {
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_SECOND_HAND))) {
-    s_settings.second_hand = tuple_int(tuple) != 0;
+    const int32_t when = tuple_int(tuple);
+    s_settings.second_hand = when >= 0 && when < SECONDS_COUNT ? when : SECONDS_NEVER;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_NAME_SIZE))) {
-    s_settings.name_size = tuple_int(tuple) == NAME_LARGE ? NAME_LARGE : NAME_SMALL;
+    const int32_t size = tuple_int(tuple);
+    s_settings.name_size = size >= 0 && size < NAME_SIZE_COUNT ? size : NAME_SMALL;
+    changed = true;
+  }
+  if ((tuple = dict_find(iterator, MESSAGE_KEY_NAME_BOLD))) {
+    s_settings.name_bold = tuple_int(tuple) != 0;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_SHINE))) {
@@ -1585,6 +1959,16 @@ static bool read_settings(DictionaryIterator *iterator) {
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_NUMBER_FONT))) {
     s_settings.number_font = tuple_int(tuple) % FONT_STYLE_COUNT;
+    changed = true;
+  }
+  if ((tuple = dict_find(iterator, MESSAGE_KEY_INFO_LAYOUT))) {
+    s_settings.info_layout = tuple_int(tuple) == LAYOUT_DIAGONAL ? LAYOUT_DIAGONAL
+                                                                 : LAYOUT_STRAIGHT;
+    changed = true;
+  }
+  if ((tuple = dict_find(iterator, MESSAGE_KEY_NUMBER_SIZE))) {
+    const int32_t size = tuple_int(tuple);
+    s_settings.number_size = size >= 0 && size < NUMBERS_SIZE_COUNT ? size : NUMBERS_MEDIUM;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_INFO_FONT))) {
@@ -1629,17 +2013,11 @@ static void inbox_received(DictionaryIterator *iterator, void *context) {
     apply_palette();
     load_fonts();
     window_set_background_color(s_window, s_palette.background);
-    subscribe_ticks();
+    update_seconds();
     update_shine_subscription();
   }
   layer_mark_dirty(s_canvas);
 }
-
-#if !defined(PBL_PLATFORM_APLITE)
-static void unobstructed_change(AnimationProgress progress, void *context) {
-  layer_mark_dirty(s_canvas);
-}
-#endif
 
 // ---------------------------------------------------------------------------
 // Lifecycle
@@ -1665,6 +2043,16 @@ static void load_saved_state(void) {
       if (saved.version < 7) {
         // Version 6 saved padding where this now sits.
         s_settings.minute_ticks = true;
+      }
+      if (saved.version == 8) {
+        s_settings.quarter_numbers = true;
+      }
+      if (saved.version == 10) {
+        s_settings.info_layout = LAYOUT_STRAIGHT;
+      }
+      if (saved.version < 12) {
+        // The name was only bold in what is now the medium size, and always.
+        s_settings.name_bold = s_settings.name_size == NAME_MEDIUM;
       }
       if (s_settings.rim_glint) {
         s_settings.shine = true;
@@ -1705,19 +2093,13 @@ static void init(void) {
   });
   window_stack_push(s_window, true);
 
-  subscribe_ticks();
+  update_seconds();
   battery_state_service_subscribe(battery_handler);
   connection_service_subscribe((ConnectionHandlers) {
     .pebble_app_connection_handler = bluetooth_handler,
   });
 #if defined(PBL_HEALTH)
   health_service_events_subscribe(health_handler, NULL);
-  accel_tap_service_subscribe(tap_handler);
-#endif
-#if !defined(PBL_PLATFORM_APLITE)
-  unobstructed_area_service_subscribe((UnobstructedAreaHandlers) {
-    .change = unobstructed_change,
-  }, NULL);
 #endif
 
   update_shine_subscription();
@@ -1734,8 +2116,8 @@ static void deinit(void) {
   connection_service_unsubscribe();
 #if defined(PBL_HEALTH)
   health_service_events_unsubscribe();
-  accel_tap_service_unsubscribe();
 #endif
+  accel_tap_service_unsubscribe();
 #if defined(PBL_COLOR)
   if (s_shine_subscribed) {
     accel_data_service_unsubscribe();

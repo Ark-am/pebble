@@ -5,6 +5,16 @@
       "large": { "height": 17, "like": "GOTHIC_24_BOLD" },
       "small": { "height": 13, "like": "GOTHIC_18_BOLD" }
     },
+    "NUMERAL_S": {
+      "kind": "numbers", "bold": true, "characters": "[0-9]",
+      "large": { "height": 13, "like": "GOTHIC_18_BOLD" },
+      "small": { "height": 10, "like": "GOTHIC_14_BOLD" }
+    },
+    "NUMERAL_L": {
+      "kind": "numbers", "bold": true, "characters": "[0-9]",
+      "large": { "height": 20, "like": "GOTHIC_28_BOLD", "width_allowance": 1.3 },
+      "small": { "height": 17, "like": "GOTHIC_24_BOLD" }
+    },
     "VALUE": {
       "kind": "info", "bold": true, "characters": "[ -~°]", "width_allowance": 1.15,
       "large": { "height": 17, "like": "GOTHIC_24_BOLD" },
@@ -14,6 +24,26 @@
       "kind": "info", "characters": "[ -~]", "width_allowance": 1.2,
       "large": { "height": 13, "like": "GOTHIC_18" },
       "small": { "height": 10, "like": "GOTHIC_14" }
+    },
+    "NAME_S_BOLD": {
+      "kind": "info", "bold": true, "characters": "[ -~]", "width_allowance": 1.2,
+      "large": { "height": 13, "like": "GOTHIC_18_BOLD" },
+      "small": { "height": 10, "like": "GOTHIC_14_BOLD" }
+    },
+    "NAME_M": {
+      "kind": "info", "characters": "[ -~]", "width_allowance": 1.2,
+      "large": { "height": 17, "like": "GOTHIC_24", "width_allowance": 1.35 },
+      "small": { "height": 13, "like": "GOTHIC_18" }
+    },
+    "NAME_L": {
+      "kind": "info", "characters": "[ -~]", "width_allowance": 1.2,
+      "large": { "height": 20, "like": "GOTHIC_28_BOLD" },
+      "small": { "height": 17, "like": "GOTHIC_24", "width_allowance": 1.35 }
+    },
+    "NAME_L_BOLD": {
+      "kind": "info", "bold": true, "characters": "[ -~]", "width_allowance": 1.2,
+      "large": { "height": 20, "like": "GOTHIC_28_BOLD" },
+      "small": { "height": 17, "like": "GOTHIC_24_BOLD" }
     }
   }
 }
