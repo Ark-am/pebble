@@ -34,34 +34,41 @@ public final class Access {
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             return manager != null && manager.isNotificationPolicyAccessGranted();
         }
-        if (capability == Capability.LINK) return linked(context, app);
+        if (capability == Capability.LINK) return linkProblem(context, app) == null;
         return context.checkSelfPermission(capability.permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Null only when Android has granted everything this particular link needs. */
     @SuppressWarnings("deprecation")
-    private static boolean linked(Context context, WatchApp app) {
-        if (Build.VERSION.SDK_INT < 29) return false;
+    static String linkProblem(Context context, WatchApp app) {
+        String unavailable = "Android watch linking is unavailable on this phone.";
+        if (Build.VERSION.SDK_INT < 29 || !app.supports(Capability.LINK, Build.VERSION.SDK_INT)) return unavailable;
         try {
             CompanionDeviceManager manager = context.getSystemService(CompanionDeviceManager.class);
-            if (manager == null) return false;
-            boolean controls = app.needsCallProfile();
-            if (controls) {
-                if (Build.VERSION.SDK_INT < 31) return false;
+            if (manager == null) return unavailable;
+            String missing = "Android hasn’t saved the watch link. Tap Link to try again.";
+            if (Build.VERSION.SDK_INT >= 33) {
+                java.util.List<android.companion.AssociationInfo> links = manager.getMyAssociations();
+                if (links.isEmpty()) return missing;
+                if (app.needsCallProfile() && links.stream().noneMatch(info ->
+                        AssociationRequest.DEVICE_PROFILE_WATCH.equals(info.getDeviceProfile()))) {
+                    return "The watch is linked without call controls. Tap Link and approve the Android watch profile.";
+                }
+            } else if (manager.getAssociations().isEmpty()) return missing;
+            if (app.needsCallProfile()) {
+                if (Build.VERSION.SDK_INT < 31) return unavailable;
                 // A wearable profile can grant access through Telecom's app-op.
                 TelecomManager telecom = context.getSystemService(TelecomManager.class);
-                if (telecom == null || !telecom.hasManageOngoingCallsPermission()) return false;
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                for (android.companion.AssociationInfo info : manager.getMyAssociations()) {
-                    if (!controls || AssociationRequest.DEVICE_PROFILE_WATCH.equals(info.getDeviceProfile())) {
-                        return true;
-                    }
+                if (telecom == null) return "This phone doesn’t support Android call controls.";
+                if (!telecom.hasManageOngoingCallsPermission()) {
+                    return "The watch is linked, but Android hasn’t allowed Ark-Link to manage ongoing calls. Tap Link and check the watch profile.";
                 }
-                return false;
             }
-            return !manager.getAssociations().isEmpty();
-        } catch (SecurityException | UnsupportedOperationException unavailable) {
-            return false;
+            return null;
+        } catch (SecurityException denied) {
+            return "Android blocked access to the watch link. Check Ark-Link’s permissions in Settings.";
+        } catch (UnsupportedOperationException unsupported) {
+            return unavailable;
         }
     }
 

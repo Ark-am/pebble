@@ -51,12 +51,12 @@ public class WatchAppTest {
         assertTrue(DIALER.needsCallProfile());
         assertFalse(VOICE.needsCallProfile());
         assertFalse(RINGER.needsCallProfile());
-        assertTrue(DIALER.usesPairedPicker(31, false));
-        assertFalse(DIALER.usesPairedPicker(30, true));
     }
 
-    @Test public void pairedVoicePickerRequiresExplicitChoiceOnSupportedDevices() {
+    @Test public void bothLinkScreensCanScanWithoutNearbyPermissionOrUsePairedDevices() {
         for (int sdk : new int[]{24, 29, 30, 31, 33, 36}) {
+            assertFalse(DIALER.usesPairedPicker(sdk, false));
+            assertEquals(sdk >= 31, DIALER.usesPairedPicker(sdk, true));
             assertFalse(VOICE.usesPairedPicker(sdk, false));
             assertEquals(sdk >= 31, VOICE.usesPairedPicker(sdk, true));
             assertFalse(RINGER.usesPairedPicker(sdk, true));

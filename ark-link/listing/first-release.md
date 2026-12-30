@@ -4,9 +4,9 @@
 | --- | --- |
 | App name | Ark-Link |
 | Application ID | `com.arkam.companion` |
-| Version | 1.0.3 |
-| Version code | 4 |
-| Release name | 4 (1.0.3) |
+| Version | 1.0.4 |
+| Version code | 5 |
+| Release name | 5 (1.0.4) |
 | Track | Production |
 | Default language | English (United States) |
 | Format | Android phone app, Android 7 or later, target API 36 |
@@ -21,7 +21,7 @@
 1. Select the Ark-am developer account. Use the existing entry for `com.arkam.companion` if present. Otherwise create **Ark-Link** as an app. Confirm pricing and countries with the publisher before saving.
 2. Enter the [store listing](store-listing.md), including its icon, feature graphic and seven phone screenshots in order.
 3. Complete App content using the notes below. Confirm the target audience and answer the content rating questionnaire for the actual app. Verify the final answers in Play Console.
-4. Create a **Production** release. Use Play App Signing with a Google-generated signing key for a new app. Keep the current signing setup for an existing app. Upload [Ark-Link-1.0.3-production.aab](../release-output/Ark-Link-1.0.3-production.aab) and paste the [English release notes](release-notes-en-US.txt) including the language tags. If this exact bundle has already been uploaded, select it from the artifact library. Never replace a different build under the same version code.
+4. Create a **Production** release. Use Play App Signing with a Google-generated signing key for a new app. Keep the current signing setup for an existing app. Upload [Ark-Link-1.0.4-production.aab](../release-output/Ark-Link-1.0.4-production.aab) and paste the [English release notes](release-notes-en-US.txt) including the language tags. If this exact bundle has already been uploaded, select it from the artifact library. Never replace a different build under the same version code.
 5. Check review warnings and availability in Publishing overview. The publisher makes the final submission. If Production is unavailable, report the account requirement. Do not create a test release.
 
 ## App content

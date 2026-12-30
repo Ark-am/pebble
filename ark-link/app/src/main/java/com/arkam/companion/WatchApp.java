@@ -51,7 +51,7 @@ public enum WatchApp {
     }
 
     boolean usesPairedPicker(int sdk, boolean chosePaired) {
-        return sdk >= 31 && supports(LINK, sdk) && (needsCallProfile() || chosePaired);
+        return sdk >= 31 && supports(LINK, sdk) && chosePaired;
     }
 
     boolean supports(Capability capability, int sdk) {

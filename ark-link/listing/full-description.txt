@@ -3,7 +3,7 @@ Ark-Link connects Ark-am’s Pebble watch apps to your Android phone. Turn on th
 Phone Dialer
 Allow phone calls to dial from your wrist. Contacts access adds names, photos and favorites. Your watch shows the last 50 numbers dialed through Phone Dialer. Clear them in Settings.
 
-On Android 12 or later, you can link a supported Pebble for call controls. Allow Nearby devices access and approve the Android watch profile to check call status, mute, hang up or switch audio.
+On Android 12 or later, link your Pebble and approve the Android watch profile to check call status, mute, hang up or switch audio.
 
 Phone Sound Mode
 Switch your phone between normal, vibrate and silent. This watch app only needs Do Not Disturb access.
@@ -13,10 +13,10 @@ Say “Pause the music” or “Turn on the flashlight” on a watch with a micr
 
 On Android 10 or later, use Watch link to open apps, set timers and alarms, get directions or draft a text. Review and send texts in your phone’s messaging app.
 
-On Android 12 or later, choose Find watch to let Android search for your Pebble without giving Ark-Link Nearby devices access. If your Pebble is already paired, you can choose Paired devices and allow Nearby devices access to pick it from a list. Neither option requests the Android watch profile for call controls.
-
 Getting started
 Pair your watch in the Pebble app from Core Devices. Install or update the Ark-am apps you want in the Pebble Store, then turn on the matching apps in Ark-Link. Older watch apps require their original Android companions. Once the updated apps work with Ark-Link, you can remove the old companions.
+
+On Android 12 or later, tap Link in Phone Dialer or Phone Voice Commands. Choose Paired devices and allow Nearby devices access to find an already paired watch. If your watch is missing, choose Find watch to let Android search nearby without giving Ark-Link that permission. Only Phone Dialer requests the watch profile.
 
 Appearance
 Choose Light or Dark in Settings → Appearance, or select System to match your phone. Short transitions between screens respect Android’s Remove animations setting.

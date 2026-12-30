@@ -25,29 +25,50 @@ import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Pattern;
-
 import static com.arkam.companion.Capability.*;
 
 public final class AppActivity extends Screen {
     private static final int PERMISSION = 1, SETTINGS = 2, ASSOCIATE = 3;
-    private static final Pattern PEBBLE = Pattern.compile("(?i).*(pebble|core).*");
     private WatchApp app;
     private Capability pending;
-    private boolean linking;
+    private LinkAttempt linking;
+    private boolean showAllPaired;
+    private String linkMessage;
+
+    private static final class LinkAttempt {
+        final boolean paired;
+        boolean chooserOpen;
+        CharSequence error;
+
+        LinkAttempt(boolean paired) { this.paired = paired; }
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         app = WatchApp.valueOf(getIntent().getStringExtra("app"));
-        if (state != null && state.containsKey("pending")) {
-            pending = Capability.valueOf(state.getString("pending"));
+        if (state == null) return;
+        if (state.containsKey("pending")) pending = Capability.valueOf(state.getString("pending"));
+        linkMessage = state.getString("linkMessage");
+        showAllPaired = state.getBoolean("showAllPaired");
+        if (state.getBoolean("chooserOpen")) {
+            linking = new LinkAttempt(state.getBoolean("paired"));
+            linking.chooserOpen = true;
         }
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
-        if (pending != null) out.putString("pending", pending.name());
+        out.putBoolean("showAllPaired", showAllPaired);
+        if (linking != null && !linking.chooserOpen) {
+            // A pending callback belongs to the old Activity. Let the user retry after rotation.
+            out.putString("linkMessage", "Watch search was interrupted. Tap Link to try again.");
+        } else {
+            if (pending != null) out.putString("pending", pending.name());
+            out.putString("linkMessage", linkMessage);
+            if (linking != null) {
+                out.putBoolean("chooserOpen", true);
+                out.putBoolean("paired", linking.paired);
+            }
+        }
         super.onSaveInstanceState(out);
     }
 
@@ -75,6 +96,12 @@ public final class AppActivity extends Screen {
         LinearLayout controls = column();
         AppSwitch toggle = new AppSwitch(this, "Enable " + app.title, on, enabled -> {
             Access.select(this, app, enabled);
+            if (!enabled) {
+                pending = null;
+                linking = null;
+                showAllPaired = false;
+                linkMessage = null;
+            }
             master.setBackground(round(enabled ? tint : surface, 18));
             label.setTextColor(enabled ? accent : ink);
             if (Motion.enabled(this)) {
@@ -127,6 +154,13 @@ public final class AppActivity extends Screen {
             if (cap == END_CALLS && Access.allowed(this, app, LINK)) continue;
             if (list.getChildCount() != 0) rule(list);
             add(list, permissionRow(cap), 0);
+            if (cap == LINK && linkMessage != null) {
+                TextView message = text(linkMessage, 14, NORMAL, ink);
+                message.setBackgroundColor(tint);
+                pad(message, 17, 12, 17, 12);
+                message.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                add(list, message, 0);
+            }
         }
         add(controls, list, 12);
     }
@@ -182,7 +216,7 @@ public final class AppActivity extends Screen {
     }
 
     private void confirm(Capability cap) {
-        if (linking || !Access.enabled(this, app)) return;
+        if (linking != null || !Access.enabled(this, app)) return;
         String explanation;
         switch (cap) {
             case CONTACTS:
@@ -202,36 +236,39 @@ public final class AppActivity extends Screen {
                 break;
             case LINK:
                 explanation = app == WatchApp.DIALER
-                        ? "Choose your paired Pebble from Nearby devices and approve the Android watch profile. This lets Ark-Link check call status and control audio for calls you start in Phone Dialer."
+                        ? "Approve the Android watch profile so Ark-Link can check call status and control audio for calls you start in Phone Dialer."
                         : "Link your Pebble so Ark-Link can open the clock, maps, messaging and other apps when you ask from your watch. Review and send texts on your phone.";
                 break;
             default: return;
         }
         boolean granted = Access.granted(this, app, cap);
-        boolean offerPaired = cap == LINK && !granted && !app.needsCallProfile()
+        boolean offerPaired = cap == LINK && !granted
                 && app.usesPairedPicker(Build.VERSION.SDK_INT, true);
         AlertDialog.Builder prompt = dialog().setTitle(title(cap) + " for " + app.title)
                 .setNegativeButton("Cancel", null);
-        if (offerPaired) {
-            explanation += "\n\nFind watch searches nearby. If your Pebble is already paired, choose Paired devices. This option needs Nearby devices access to show the list.";
-            prompt.setNeutralButton("Paired devices", (d,w) -> request(cap, true));
+        if (cap == LINK && granted) {
+            explanation += "\n\nAndroid already has a watch link. Choose Allow to use it here.";
+        } else if (offerPaired) {
+            explanation += "\n\nChoose Paired devices to use an existing pairing. This needs Nearby devices access. If your watch isn’t listed, use Find watch to search nearby.";
+            prompt.setNeutralButton("Find watch", (d,w) -> request(cap, false));
         }
         prompt.setMessage(explanation)
-                .setPositiveButton(granted ? "Allow" : offerPaired ? "Find watch" : "Continue",
-                        (d,w) -> request(cap, false))
+                .setPositiveButton(granted ? "Allow" : offerPaired ? "Paired devices" : "Continue",
+                        (d,w) -> request(cap, offerPaired))
                 .show();
     }
 
     private void request(Capability cap, boolean chosePaired) {
-        if (!Access.enabled(this, app) || linking) return;
+        if (!Access.enabled(this, app) || linking != null) return;
         pending = cap;
+        if (cap == LINK) linkMessage = null;
         if (Access.granted(this, app, cap)) {
             complete();
         } else if (cap == SOUND) {
             settings(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
         } else if (cap == LINK) {
             if (!app.usesPairedPicker(Build.VERSION.SDK_INT, chosePaired)) {
-                discoverWatch();
+                associate(null);
             } else if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
                     != PackageManager.PERMISSION_GRANTED) {
                 askAndroid(Manifest.permission.BLUETOOTH_CONNECT);
@@ -250,6 +287,10 @@ public final class AppActivity extends Screen {
     private void settings(Intent intent) {
         try { startActivityForResult(intent, SETTINGS); }
         catch (ActivityNotFoundException | SecurityException unavailable) {
+            if (pending == LINK) {
+                linkFailed("Couldn’t open Android Settings. Allow Nearby devices for Ark-Link or use Find watch.");
+                return;
+            }
             pending = null;
             note("Open Android Settings to manage access for Ark-Link.");
         }
@@ -259,7 +300,8 @@ public final class AppActivity extends Screen {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code != PERMISSION || pending == null) return;
         if (results.length == 0 || permissions.length == 0) {
-            pending = null;
+            if (pending == LINK) linkFailed("Nearby devices request was interrupted. Tap Link to try again.");
+            else pending = null;
             return;
         }
         getPreferences(MODE_PRIVATE).edit().putBoolean(permissions[0], results[0] != PackageManager.PERMISSION_GRANTED).apply();
@@ -269,10 +311,9 @@ public final class AppActivity extends Screen {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == SETTINGS) afterSettings();
-        if (code == ASSOCIATE) {
-            linking = false;
+        if (code == ASSOCIATE && pending == LINK && linking != null && linking.chooserOpen) {
             if (result == RESULT_OK) complete();
-            else pending = null;
+            else linkFailed(LinkFailure.message(result, linking.error, linking.paired, Build.VERSION.SDK_INT));
         }
     }
 
@@ -283,97 +324,149 @@ public final class AppActivity extends Screen {
                 checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
             choosePairedWatch();
         } else {
-            pending = null;
-            note("Nearby devices access is off.");
+            linkFailed(LinkFailure.NEARBY);
         }
     }
 
     private void complete() {
         if (pending == null) return;
+        linking = null;
         Access.consent(this, app, pending, true);
-        if (!Access.allowed(this, app, pending)) note(title(pending) + " is still off.");
+        if (!Access.allowed(this, app, pending)) {
+            if (pending == LINK) {
+                linkMessage = Access.linkProblem(this, app);
+                if (linkMessage == null) linkMessage = "Android just enabled the link. Tap Link and choose Allow.";
+            } else note(title(pending) + " is still off.");
+        } else if (pending == LINK) {
+            linkMessage = null;
+            showAllPaired = false;
+        }
         pending = null;
         render();
     }
 
-    private void discoverWatch() {
-        if (Build.VERSION.SDK_INT < 29 || linking || app != WatchApp.VOICE || !Access.enabled(this, app)) return;
-        associate(new AssociationRequest.Builder()
-                .addDeviceFilter(new BluetoothDeviceFilter.Builder().setNamePattern(PEBBLE).build())
-                .addDeviceFilter(new BluetoothLeDeviceFilter.Builder().setNamePattern(PEBBLE).build())
-                .build());
-    }
-
     private void choosePairedWatch() {
-        if (Build.VERSION.SDK_INT < 31 || linking || !Access.enabled(this, app)
-                || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            pending = null;
+        if (Build.VERSION.SDK_INT < 31 || linking != null || !Access.enabled(this, app)) return;
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            linkFailed(LinkFailure.NEARBY);
             return;
         }
-        // Leave no permission request outstanding if the user cancels the list.
         pending = null;
+        PairedWatches devices = new PairedWatches();
         try {
             BluetoothManager manager = getSystemService(BluetoothManager.class);
             BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
-            if (adapter == null || !adapter.isEnabled()) {
-                note("Turn on Bluetooth, then try again.");
+            if (adapter == null) {
+                linkFailed("This phone has no available Bluetooth adapter.");
                 return;
             }
-            // An already connected Pebble may no longer advertise. Use its paired address.
-            List<BluetoothDevice> devices = new ArrayList<>(adapter.getBondedDevices());
-            if (devices.isEmpty()) {
-                note("Pair your watch in the Pebble app first.");
+            if (!adapter.isEnabled()) {
+                linkFailed("Bluetooth is off. Turn it on, then tap Link again.");
                 return;
             }
-            String[] names = new String[devices.size()];
-            for (int i = 0; i < devices.size(); i++) {
-                BluetoothDevice device = devices.get(i);
-                names[i] = device.getName() == null ? device.getAddress() : device.getName();
+            // A connected watch may no longer advertise. Read the paired list once per attempt.
+            for (BluetoothDevice device : adapter.getBondedDevices()) {
+                devices.add(device.getName(), device.getAddress());
             }
-            dialog().setTitle("Choose your Pebble")
-                .setNegativeButton("Cancel", null)
-                .setItems(names, (dialog, which) -> {
-                    if (!Access.enabled(this, app)) return;
-                    AssociationRequest.Builder builder = new AssociationRequest.Builder()
-                            .addDeviceFilter(new BluetoothDeviceFilter.Builder()
-                                    .setAddress(devices.get(which).getAddress()).build())
-                            .setSingleDevice(true);
-                    if (app.needsCallProfile()) builder.setDeviceProfile(AssociationRequest.DEVICE_PROFILE_WATCH);
-                    pending = LINK;
-                    associate(builder.build());
-                })
-                .show();
-        } catch (SecurityException denied) { note("Nearby devices access is off."); }
-    }
-
-    private void associate(AssociationRequest request) {
-        if (Build.VERSION.SDK_INT < 29) return;
-        CompanionDeviceManager manager = getSystemService(CompanionDeviceManager.class);
-        if (manager == null) {
-            pending = null;
-            note("Watch linking is unavailable on this device.");
+        } catch (SecurityException denied) {
+            linkFailed(LinkFailure.NEARBY);
             return;
         }
-        linking = true;
-        try {
-            manager.associate(request, new CompanionDeviceManager.Callback() {
-                @Override public void onAssociationPending(IntentSender chooser) { show(chooser); }
-                @Override public void onDeviceFound(IntentSender chooser) { show(chooser); }
-                @Override public void onFailure(CharSequence error) {
-                    if (!isDestroyed()) linkFailed();
-                }
-                void show(IntentSender chooser) {
-                    if (isDestroyed() || isFinishing() || !Access.enabled(AppActivity.this, app)) return;
-                    try { startIntentSenderForResult(chooser, ASSOCIATE, null, 0, 0, 0); }
-                    catch (IntentSender.SendIntentException unavailable) { linkFailed(); }
-                }
-            }, null);
-        } catch (RuntimeException rejected) { linkFailed(); }
+
+        String match = devices.suggestedAddress();
+        if (match != null && !showAllPaired) {
+            // If the suggestion is declined, the next attempt must include renamed watches.
+            showAllPaired = true;
+            associate(match);
+            return;
+        }
+        String[] names = devices.labels();
+        if (names.length == 0) {
+            linkFailed("Android lists no paired devices. Pair your watch in Pebble or tap Link and choose Find watch.");
+            return;
+        }
+        dialog().setTitle("Choose your Pebble")
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton("Find watch", (d,w) -> associate(null))
+                .setItems(names, (d,which) -> associate(devices.address(which)))
+                .show();
     }
 
-    private void linkFailed() {
-        linking = false;
+    /** Use a paired address when known, otherwise let Android scan Classic Bluetooth and BLE. */
+    private void associate(String address) {
+        if (Build.VERSION.SDK_INT < 29 || !app.supports(LINK, Build.VERSION.SDK_INT)
+                || linking != null || !Access.enabled(this, app)) return;
+        CompanionDeviceManager manager = getSystemService(CompanionDeviceManager.class);
+        if (manager == null) {
+            linkFailed("Android watch linking is unavailable on this phone.");
+            return;
+        }
+        LinkAttempt attempt = new LinkAttempt(address != null);
+        pending = LINK;
+        linking = attempt;
+        linkMessage = attempt.paired ? "Checking the paired watch with Android…" : "Searching for a nearby Pebble…";
+        render();
+        try {
+            AssociationRequest.Builder builder = new AssociationRequest.Builder();
+            if (attempt.paired) {
+                builder.addDeviceFilter(new BluetoothDeviceFilter.Builder().setAddress(address).build())
+                        .setSingleDevice(true);
+            } else {
+                builder.addDeviceFilter(new BluetoothDeviceFilter.Builder()
+                                .setNamePattern(PairedWatches.WATCH_NAME).build())
+                        .addDeviceFilter(new BluetoothLeDeviceFilter.Builder()
+                                .setNamePattern(PairedWatches.WATCH_NAME).build());
+            }
+            if (Build.VERSION.SDK_INT >= 31 && app.needsCallProfile()) {
+                builder.setDeviceProfile(AssociationRequest.DEVICE_PROFILE_WATCH);
+            }
+            manager.associate(builder.build(), new CompanionDeviceManager.Callback() {
+                @Override public void onAssociationPending(IntentSender chooser) { show(chooser); }
+                @Override public void onDeviceFound(IntentSender chooser) { show(chooser); }
+
+                @Override public void onAssociationCreated(android.companion.AssociationInfo info) {
+                    // Android can complete without opening the confirmation screen.
+                    if (active() && !attempt.chooserOpen) complete();
+                }
+
+                @Override public void onFailure(CharSequence error) {
+                    if (!active()) return;
+                    // An open chooser returns the specific result after this callback.
+                    if (attempt.chooserOpen) attempt.error = error;
+                    else if (Build.VERSION.SDK_INT < 36) {
+                        linkFailed(LinkFailure.message(LinkFailure.UNKNOWN, error, attempt.paired, Build.VERSION.SDK_INT));
+                    }
+                }
+
+                @Override public void onFailure(int code, CharSequence error) {
+                    if (active()) linkFailed(LinkFailure.message(code, error, attempt.paired, Build.VERSION.SDK_INT));
+                }
+
+                private boolean active() {
+                    return !isDestroyed() && !isFinishing() && linking == attempt && pending == LINK
+                            && Access.enabled(AppActivity.this, app);
+                }
+
+                private void show(IntentSender chooser) {
+                    if (!active() || attempt.chooserOpen) return;
+                    attempt.chooserOpen = true;
+                    try { startIntentSenderForResult(chooser, ASSOCIATE, null, 0, 0, 0); }
+                    catch (IntentSender.SendIntentException | SecurityException unavailable) {
+                        linkFailed("Android couldn’t open watch confirmation. Tap Link to try again.");
+                    }
+                }
+            }, null);
+        } catch (SecurityException blocked) {
+            linkFailed(LinkFailure.securityError(blocked.getMessage()));
+        } catch (RuntimeException rejected) {
+            linkFailed(LinkFailure.message(LinkFailure.UNKNOWN, rejected.getMessage(), attempt.paired, Build.VERSION.SDK_INT));
+        }
+    }
+
+    private void linkFailed(String message) {
+        linking = null;
         pending = null;
-        note("Couldn’t link. Check Bluetooth and make sure your Pebble is discoverable.");
+        linkMessage = message;
+        render();
     }
 }

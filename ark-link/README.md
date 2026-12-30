@@ -4,13 +4,22 @@ Ark-Link connects Ark-am’s Pebble watch apps to Android under the package ID `
 
 | Watch update | Setup | Optional access |
 | --- | --- | --- |
-| [Phone Dialer 1.2.0](../phone-dialer/) | Phone calls to dial or redial | Contacts for names, favorites and photos. On Android 12+, Nearby devices and the watch profile for call status, mute, hang-up and audio switching. Android 9+ can also enable unlinked hang-up, which affects the foreground call. |
+| [Phone Dialer 1.2.0](../phone-dialer/) | Phone calls to dial or redial | Contacts for names, favorites and photos. On Android 12+, approve the Android watch profile for call status, mute, hang-up and audio switching. Android 9+ can also enable unlinked hang-up, which affects the foreground call. |
 | [Phone Sound Mode 1.1.0](../phone-sound-mode/) | Do Not Disturb access to change the ringer | None |
-| [Phone Voice Commands 1.2.0](../phone-voice-commands/) | Media, volume and flashlight need no runtime prompt. Pebble handles dictation. | Contacts for names, Phone calls for dialing, and an Android 10+ device link for opening timers, maps, text drafts and other apps from the background. On Android 12+, Find watch uses discovery. Paired devices requests Nearby devices access to choose an existing pairing. |
+| [Phone Voice Commands 1.2.0](../phone-voice-commands/) | Media, volume and flashlight need no runtime prompt. Pebble handles dictation. | Contacts for names, Phone calls for dialing, and an Android 10+ device link for opening timers, maps, text drafts and other apps from the background. |
 
 Android grants permissions to the entire package. `Access` also requires an enabled watch app, a supported feature and explicit consent stored under that watch app’s UUID. Turning an app off clears its choices. To revoke a system permission for all watch apps, open Settings in Ark-Link. Android grants normal permissions for audio settings and alarm intents at install time.
 
 The launcher shows only supported apps. `WatchService` pins PebbleKit 2 to the official Pebble phone package and dispatches by UUID. Unknown or disabled UUIDs receive a negative acknowledgement. Phone Dialer stores up to 50 outgoing watch dials in private storage. Clear them under Settings. Texts open as drafts on the phone. This release requests no system call history, SMS, internet or microphone permission. See the [privacy policy](https://ark-am.com/ark-companion/privacy.html).
+
+## Link your watch
+
+Tap **Link** beside **Call controls** in Phone Dialer or **Watch link** in Phone Voice Commands. If Android already has a suitable link, choose **Allow** to use it for this feature. Otherwise, on Android 12 or later you have two options.
+
+- **Paired devices** works even when a connected Pebble is no longer discoverable. Allow Nearby devices access. If one device looks like a Pebble or Core watch, Android asks you to confirm it. To choose a different watch, cancel and select **Paired devices** again. If several watches match, Ark-Link lists them first and shows the other devices below.
+- **Find watch** asks Android to search for a discoverable Pebble or Core watch without giving Ark-Link Nearby devices access. Try this if your watch is missing from the paired list. On Android 10 and 11, Voice Commands uses this search alone.
+
+Only Phone Dialer requests the Android watch profile. Approve it to use call controls with either option. If linking fails, check the message under **Link** for the reason and how to try again.
 
 ## Appearance
 
@@ -33,7 +42,7 @@ The original projects under `phone-*/android` remain for historical builds. All 
 
 ## Production release
 
-Version 1.0.3 uses version code 4. The production bundle is `Ark-Link-1.0.3-production.aab`. The Play title and Android launcher label are both **Ark-Link**. The seventh store screenshot shows **Dark** selected in Appearance.
+Version 1.0.4 uses version code 5. The production bundle is `Ark-Link-1.0.4-production.aab`. The Play title and Android launcher label are both **Ark-Link**. The seventh store screenshot shows **Dark** selected in Appearance.
 
 1. Back up `.signing/upload.p12` and `.signing/upload.properties` privately in encrypted storage. They are ignored by Git and excluded from both ZIPs. Restore this same pair on a new build machine. The setup script was used once to generate the upload key. Do not generate a different key for future versions. Google Play manages the distribution key.
 2. For a new release, increase the version in `app/build.gradle.kts`. Settings reads the version from BuildConfig. Update the Play Console instructions, listing, release notes, watch descriptions and version-specific reviewer notes. Update the in-app privacy text as needed, then run `python3 tools/policy.py` to render the same policy for the website.

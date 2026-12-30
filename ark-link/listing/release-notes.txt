@@ -1,7 +1,7 @@
 <en-US>
-Update your Ark-am apps in the Pebble Store, then choose access for each in Ark-Link.
+It’s easier to link your Pebble in Phone Dialer and Phone Voice Commands on Android 12 or later.
 
-On Android 12 or later, use Find watch in Phone Voice Commands without granting Nearby devices access. Choose Paired devices to allow access and select an existing pairing. Phone Dialer checks that Android allows linked call controls.
+Choose Paired devices to see likely watches first. If only one matches, you can confirm it right away. If your watch is missing, tap Find watch to search nearby.
 
-Choose System, Light or Dark in Settings → Appearance. Transitions respect Android’s Remove animations setting.
+If linking fails, Ark-Link now shows what went wrong and what to try next.
 </en-US>
