@@ -31,6 +31,10 @@ round watches it follows the circle. Turn off **Show minute lines** to leave
 only the hour marks. When a Timeline Quick View appears, it covers the bottom
 of the dial, which stays the same size and in the same place.
 
+**Accent colour** is used for the date, the 12 o'clock marker (or the 12) and
+the second hand with its centre. **None** draws them like the rest of the face,
+white on the dark background and black on the light one.
+
 **Hour numbers** shows all of them, every 2nd (2, 4, 6…), every 3rd (3, 6, 9
 and 12) or none. Turn off **Show 12, 3, 6 and 9** to leave those four out of
 them. Where one of the four shows next to information, the information (and

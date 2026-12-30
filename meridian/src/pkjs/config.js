@@ -45,9 +45,11 @@ module.exports = [
         messageKey: 'ACCENT_COLOR',
         label: 'Accent colour',
         description: 'Used for the date, the 12 o\'clock marker and the second hand. ' +
-          'Colour watches only.',
+          '"None" makes them match the rest of the face: white on a dark background, ' +
+          'black on a light one. Colour watches only.',
         defaultValue: '16755200',
         options: [
+          { label: 'None', value: '-1' },
           { label: 'Amber', value: '16755200' },
           { label: 'Orange', value: '16733440' },
           { label: 'Red', value: '16711680' },

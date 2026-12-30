@@ -92,12 +92,14 @@ enum { SECONDS_NEVER, SECONDS_ALWAYS, SECONDS_FOR_A_MINUTE, SECONDS_COUNT };
 // The hour numbers can show as few as every 3rd one.
 #define MAX_NUMBER_STEP 3
 
+#define NO_ACCENT GColorClearARGB8
+
 // Saved with persist_write_data, so only append fields and bump the version.
 #define SETTINGS_VERSION 12
 typedef struct {
   uint8_t version;
   bool light_theme;
-  uint8_t accent_argb;
+  uint8_t accent_argb;  // Or NO_ACCENT.
   // Which hour numbers show: every one (1), every 2nd or every 3rd, counted
   // from 12, or none (0). It used to be a bool, which reads the same.
   uint8_t hour_numbers;
@@ -387,7 +389,8 @@ static void apply_palette(void) {
 #if defined(PBL_COLOR)
   s_palette.label = light ? GColorDarkGray : GColorLightGray;
   s_palette.minor_tick = light ? GColorLightGray : GColorDarkGray;
-  s_palette.accent = (GColor) { .argb = s_settings.accent_argb };
+  s_palette.accent = s_settings.accent_argb == NO_ACCENT
+    ? s_palette.foreground : (GColor) { .argb = s_settings.accent_argb };
 #else
   s_palette.label = s_palette.foreground;
   s_palette.minor_tick = s_palette.foreground;
@@ -1914,7 +1917,8 @@ static bool read_settings(DictionaryIterator *iterator) {
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_ACCENT_COLOR))) {
-    s_settings.accent_argb = GColorFromHEX(tuple_int(tuple)).argb;
+    const int32_t colour = tuple_int(tuple);  // Negative for none.
+    s_settings.accent_argb = colour < 0 ? NO_ACCENT : GColorFromHEX(colour).argb;
     changed = true;
   }
   if ((tuple = dict_find(iterator, MESSAGE_KEY_HOUR_NUMBERS))) {
