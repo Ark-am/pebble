@@ -1,0 +1,1 @@
+On colour watches, you can now choose None under Accent colour. The date, 12 o'clock marker and second hand will match the dial text, appearing white on a dark background or black on a light one.
