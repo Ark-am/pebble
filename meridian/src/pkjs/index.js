@@ -31,6 +31,10 @@ function convertOldSettings() {
   if (settings.NAME_SIZE === '1' && !('NAME_BOLD' in settings)) {
     settings.NAME_BOLD = true;
   }
+  // The dial's angle used to be a slider, which also had -180, the same as 180.
+  if (Number(settings.ROTATION) === -180) {
+    settings.ROTATION = '180';
+  }
   localStorage.setItem('clay-settings', JSON.stringify(settings));
 }
 convertOldSettings();

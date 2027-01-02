@@ -18,6 +18,14 @@ var FONT_OPTIONS = [
   { label: 'Mono (DM Mono)', value: '3' }
 ];
 
+var ROTATION_OPTIONS = [{ label: 'Not turned', value: '0' }];
+for (var right = 5; right <= 180; right += 5) {
+  ROTATION_OPTIONS.push({ label: right + '° clockwise', value: String(right) });
+}
+for (var left = 5; left < 180; left += 5) {
+  ROTATION_OPTIONS.push({ label: left + '° anticlockwise', value: String(-left) });
+}
+
 module.exports = [
   {
     type: 'heading',
@@ -180,14 +188,15 @@ module.exports = [
         defaultValue: false
       },
       {
-        type: 'slider',
+        type: 'select',
         messageKey: 'ROTATION',
         label: 'Rotate the dial',
-        description: 'Turns the whole face by the amount of degrees. Negative values turn it anticlockwise. Only works fully on the Pebble Round 2, where everything turns, the numbers and information included. On other watches, only the text stays upright.',
-        defaultValue: 0,
-        min: -180,
-        max: 180,
-        step: 5
+        description: 'Turns the whole face, for wearing the watch at an angle. The hands turn ' +
+          'too, so if they seem to show the wrong time, choose "Not turned". Only works fully ' +
+          'on the Pebble Round 2, where everything turns, the numbers and information ' +
+          'included. On other watches, the text stays upright.',
+        defaultValue: '0',
+        options: ROTATION_OPTIONS
       }
     ]
   },
